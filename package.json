@@ -1,0 +1,28 @@
+{
+  "name": "work-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "collect": "node scripts/collect-feishu.mjs",
+    "scan": "node scripts/feishu-active-scan.mjs",
+    "history": "node scripts/feishu-history-collect.mjs",
+    "test:daily-window": "node scripts/test-daily-window.mjs",
+    "test:feishu-active-scan": "node scripts/test-feishu-active-scan.mjs",
+    "test:feishu-collect-mock": "node scripts/test-feishu-collect-mock.mjs",
+    "test:group-selector": "node scripts/test-group-selector.mjs",
+    "test:team-attribution": "node scripts/test-team-attribution.mjs",
+    "debug:lark-probe": "node scripts/debug-lark-message-probe.mjs",
+    "test:lark-message-parser": "node scripts/test-lark-message-parser.mjs",
+    "test": "npm run test:daily-window && npm run test:feishu-active-scan && npm run test:feishu-collect-mock && npm run test:group-selector && npm run test:team-attribution && npm run test:lark-message-parser && npm run test:event-extractor && npm run test:analysis-compactor && npm run test:report-normalizer",
+    "debug:lark-mention-shape": "node scripts/debug-lark-mention-shape.mjs",
+    "test:event-extractor": "node scripts/test-event-extractor.mjs",
+    "extract-feishu-events": "node scripts/extract-feishu-events.mjs",
+    "compact:analysis-input": "node scripts/compact-analysis-input.mjs",
+    "test:analysis-compactor": "node scripts/test-analysis-compactor.mjs",
+    "analyze:daily": "node scripts/analyze-daily-report.mjs",
+    "test:report-normalizer": "node scripts/test-report-normalizer.mjs",
+    "publish:daily": "node scripts/publish-feishu-doc.mjs",
+    "daily": "node scripts/run-daily-pipeline.mjs"
+  }
+}

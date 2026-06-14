@@ -1,0 +1,65 @@
+{
+  "AI": [
+    "AI",
+    "StoriClaw",
+    "Claw",
+    "Salad",
+    "Agent",
+    "LLM"
+  ],
+  "Wallet Home": [
+    "Wallet Home",
+    "Deposit Only",
+    "Dormant",
+    "Wallet",
+    "沉睡用户",
+    "沉默用户",
+    "休眠用户",
+    "睡眠用户",
+    "Dormant User",
+    "Dormant Users"
+  ],
+  "BIPA": [
+    "BIPA",
+    "Bill Payment"
+  ],
+  "TU": [
+    "TU",
+    "Topup",
+    "Recargas"
+  ],
+  "Home": [
+    "Home",
+    "Loginless",
+    "PLH",
+    "Productless"
+  ],
+  "Marketing": [
+    "Marketing",
+    "Campaign",
+    "CRM",
+    "Push",
+    "Coupon",
+    "Voucher",
+    "Promotion",
+    "Dormant User Reactivation",
+    "Reactivation",
+    "Retention",
+    "Cashback",
+    "Discount",
+    "营销",
+    "活动",
+    "优惠券",
+    "召回",
+    "复购",
+    "留存",
+    "沉睡用户召回",
+    "沉默用户召回",
+    "休眠用户召回",
+    "沉睡用户营销",
+    "用户召回",
+    "用户留存",
+    "优惠活动",
+    "营销活动"
+  ]
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "project": "AI",
+    "group_name": "StoriClaw研发",
+    "group_id": "oc_f33198352803a2f586bbe14601802758",
+    "priority": "P0",
+    "enabled": true
+  },
+  {
+    "project": "BIPA",
+    "group_name": "bipa & tu",
+    "group_id": "oc_b21e4faa252503248016c2365d097726",
+    "priority": "P0",
+    "enabled": true
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "run_date": "2026-06-12",
+  "window": {},
+  "sections": {
+    "summary": { "content": "only summary" },
+    "project_progress": [],
+    "direct_team_activity": [],
+    "extended_team_activity": [],
+    "risks_blockers": [],
+    "decisions": [],
+    "action_items": [],
+    "needs_my_attention": [],
+    "coverage_notes": { "content": "", "stats": {} }
+  },
+  "meta": {}
+}

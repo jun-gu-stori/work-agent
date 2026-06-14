@@ -1,0 +1,125 @@
+{
+  "version": 3,
+  "enabled": true,
+  "purpose": "historical_messages_only",
+  "accessMode": "read_only",
+  "runtime": {
+    "collectorNetworkAccess": false,
+    "workspaceCwd": "/Users/gujun/Documents/codex/worklog",
+    "conversationMetadataProviders": [
+      "feishu_mcp"
+    ],
+    "historicalMessageProviders": [
+      "lark_cli"
+    ],
+    "documentDirectoryPublishProviders": [
+      "feishu_mcp"
+    ],
+    "allowDirectFeishuApi": false,
+    "historyProviderExecution": "external_local_runtime",
+    "processorInputOnly": true,
+    "documentDirectoryPublishFallbackAllowed": false
+  },
+  "allowedOperations": [
+    "read_group_history",
+    "read_dm_history",
+    "read_mention_history",
+    "write_collected_messages_json",
+    "write_coverage_json",
+    "write_source_audit_json"
+  ],
+  "forbiddenOperations": [
+    "list_drive",
+    "create_document",
+    "update_document",
+    "delete_document",
+    "move_document",
+    "set_permission",
+    "publish_document",
+    "verify_document_title",
+    "verify_document_content",
+    "verify_document_folder",
+    "browser",
+    "open_feishu_cn",
+    "localhost_proxy",
+    "publish_shell_script"
+  ],
+  "projectRegistry": "config/project-registry.json",
+  "exclude": {
+    "exactFiles": [
+      "config/feishu-exclude-exact.txt"
+    ],
+    "patterns": [
+      {
+        "id": "welfare",
+        "pattern": "福利|团建|聚餐|年会|outing|新人活动|欢迎入职|new storian",
+        "reason": "welfare_or_social"
+      },
+      {
+        "id": "administrative",
+        "pattern": "行政|招聘|面试|人才盘点|组织调整|团队调整|校园招聘",
+        "reason": "administrative"
+      },
+      {
+        "id": "alert",
+        "pattern": "告警|报警|预警|巡检|错误通知|生产通知|prod.*通知",
+        "reason": "alert_or_monitoring"
+      },
+      {
+        "id": "test",
+        "pattern": "测试群|测试通知|机器人test|robot test|demo$|^test",
+        "reason": "test_or_robot"
+      },
+      {
+        "id": "notification",
+        "pattern": "纯通知|发布通知|ticket通知|自动通知",
+        "reason": "notification_only"
+      }
+    ],
+    "priorityOverrides": [
+      "mention",
+      "dm",
+      "p0_project",
+      "new_group_within_24h"
+    ]
+  },
+  "gates": {
+    "excludeFirst": true,
+    "probeMessagesEnterReport": false,
+    "expandEligibility": [
+      "mention",
+      "dm",
+      "project_registry_match",
+      "new_group_with_project_match"
+    ],
+    "priorityOrder": [
+      "P0",
+      "P1",
+      "P2"
+    ]
+  },
+  "budget": {
+    "maxProbeConversations": 300,
+    "maxProbeMessagesPerConversation": 1,
+    "maxExpandedGroupsSoftLimit": 50,
+    "maxTotalExpandedMessages": 500,
+    "maxExpandMessagesPerGroup": 20,
+    "maxExpandMessagesPerDm": 30,
+    "maxExpandMessagesForMentions": 100,
+    "maxTotalResponseBytes": 2097152,
+    "maxCollectorTokenEquivalent": 10000,
+    "tokenEquivalentBytesPerToken": 4
+  },
+  "coverageGate": {
+    "failFast": true,
+    "requireRuntimeInput": true,
+    "requireHistoricalMessageProvider": "lark_cli",
+    "failureOutput": "coverage_json_only",
+    "allowStaleFallback": false
+  },
+  "outputs": {
+    "messages": "collected_messages.json",
+    "coverage": "coverage.json",
+    "audit": "source_audit.json"
+  }
+}

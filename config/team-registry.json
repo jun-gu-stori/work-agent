@@ -1,0 +1,17 @@
+{
+  "direct_team": [
+    { "name": "陈超帆", "user_id": "ou_562d6f496b640c96963098a9510af4cc" },
+    { "name": "杨尚武", "user_id": "ou_4b1ddb2efa8c1fff6a7bdfe74b5910bd" },
+    { "name": "林小勉", "user_id": "ou_6bd51ef1b97b70a58c5610e2735289bc" },
+    { "name": "张鑫", "user_id": "ou_46650b5da37a9e49d7b0c5e8b59c778c" },
+    { "name": "赖铭锋", "user_id": "ou_4136fe0dd2a7450281ed7adb3abe5f7a" }
+  ],
+  "extended_team": [
+    { "name": "孙健强", "user_id": "ou_b85957303d8512e2ff1714cb29c86078" },
+    { "name": "彭帷", "user_id": "ou_e6956b5dc5020c01fccb627f6dd43dea" },
+    { "name": "谭天一", "user_id": "ou_c9c77e45c06c17276ab741129e977ec5" },
+    { "name": "储子渊", "user_id": "ou_a9bd7df5e40df334fd6499473075b740" },
+    { "name": "卢麒萱", "user_id": "ou_c84a192a2aba7093705c75127682870b" },
+    { "name": "余天柱", "user_id": "ou_db36cce1feca8cf21b1a0eca51223ff8" }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "events": [{ "message_id": "ev1" }],
+  "important_messages": [{ "message_id": "im1" }]
+}

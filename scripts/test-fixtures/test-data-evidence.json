@@ -1,0 +1,24 @@
+{
+  "run_date": "2026-06-12",
+  "window": {},
+  "sections": {
+    "summary": { "content": "摘要", "message_ids": ["m1"] },
+    "project_progress": [
+      {
+        "project": "AI",
+        "priority": "P0",
+        "status_note": "进展",
+        "highlights": ["一点"],
+        "message_ids": ["m1"]
+      }
+    ],
+    "direct_team_activity": [],
+    "extended_team_activity": [],
+    "risks_blockers": [],
+    "decisions": [],
+    "action_items": [],
+    "needs_my_attention": [],
+    "coverage_notes": { "content": "", "stats": {} }
+  },
+  "meta": {}
+}

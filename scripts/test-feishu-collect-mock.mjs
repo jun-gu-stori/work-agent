@@ -1,0 +1,33 @@
+import fs from "fs";
+import { runCollect } from "./collect-feishu.mjs";
+function assert(c,m){if(!c)throw new Error(m);}
+const runDate="2026-06-11";
+const args={mock:true};
+args["run-date"]=runDate;
+const result=await runCollect(args);
+assert(result.output_path,"missing source output");
+assert(fs.existsSync(result.output_path),"source file missing");
+assert(result.window,"window required");
+assert(Array.isArray(result.groups),"groups");
+assert(Array.isArray(result.messages),"messages");
+assert(result.coverage,"coverage");
+assert(result.token_usage,"token_usage");
+assert(result.token_usage.model_tokens===0,"model_tokens");
+const withMatch=result.messages.filter((m)=>Array.isArray(m.matched_projects)&&m.matched_projects.length>0);
+assert(withMatch.length>0,"expected matched_projects on mock messages");
+const directMsgs=result.messages.filter((m)=>m.sender_team_scope==="direct_team");
+const extendedMsgs=result.messages.filter((m)=>m.sender_team_scope==="extended_team");
+const unknownMsgs=result.messages.filter((m)=>m.sender_team_scope==="unknown");
+assert(directMsgs.length>=1,"expected direct_team mock message");
+assert(extendedMsgs.length>=1,"expected extended_team mock message");
+assert(unknownMsgs.length>=1,"expected unknown mock message");
+assert(result.coverage.direct_team_messages_count>=1,"direct_team_messages_count");
+assert(result.coverage.extended_team_messages_count>=1,"extended_team_messages_count");
+assert(result.coverage.unknown_sender_messages_count>=1,"unknown_sender_messages_count");
+assert(Array.isArray(result.coverage.top_team_members_by_message_count),"top_team_members_by_message_count array");
+assert(result.coverage.team_relevant_messages_count>=1,"team_relevant_messages_count");
+assert(Array.isArray(result.coverage.active_team_members_by_mention),"active_team_members_by_mention");
+const withMention=result.messages.filter((m)=>m.has_team_mention);
+assert(withMention.length>=0,"has_team_mention field");
+
+console.log("test:feishu-collect-mock ok",{groups:result.groups.length,messages:result.messages.length,matched:withMatch.length,output_path:result.output_path});

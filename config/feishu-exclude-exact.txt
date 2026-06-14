@@ -1,0 +1,199 @@
+# Manually reviewed Feishu chats to exclude. One exact, case-insensitive name per line.
+Productless Home项目群
+personal loan(Luna)
+Poly报警群
+AWS Core账号登录提醒
+交易分期
+PLH 用户标签体系讨论
+Local同事中国行安排
+Global Home Transition
+credit score 打标问题
+团队调整沟通
+Jarvis团队调整汇报给顾老师
+UAP-OPLH 排查群
+PLH开量转化运营策略同步
+HOME-SOP-先遣队
+[定期]Mesh和后端统一平台问题优化思路
+2026-3H-Planning
+2026-CS-Planning
+匿名首页
+用户运营看板dev部署
+2026春招-校园招聘群
+DS 行为模型数据探查
+PLH测试支持
+demo
+C2 compiler
+Dispute交易处理手动支持群
+PLH小分队-02.10晚上聚餐
+Buen Fin 盲盒抽奖小程序
+APP 首页改造项目
+电商小程序
+PLH MVP 版本设计同步 + 范围对齐
+小程序&前端招聘
+APP流量分配POC项目群
+Stori Leadership Academy
+2026 Q1 答复口径沟通
+2026-产技协调群
+Nick杭州现场汇报主题-2025-2026
+小游戏 &小程序 日会群聊
+还款重构项目复盘
+欢迎入职
+周会群(cif,processor,ai,minigram..)
+ios crash应急
+组合支付&一人多卡概要方案
+devops
+Pomelo 401问题排查
+数据实习生
+账单出账容量评估
+20250813出账记录
+ROCKETMQ专用群
+信用卡出账提效小分队
+小程序开发培训
+数据安全
+用户运营-CRM基础设施摸底
+前端迭代群
+R&D组织建设
+Migration
+利息计算咨询
+技术团队人才盘点和招聘进展定期对齐
+hotifx-20250626-loan-daily-task
+小游戏
+小游戏Choque Choque持续试玩活动4.23-4.27
+collection tools
+03数据库实例升配
+Local-User-Update-Sns对接
+Design-System-Mini 小程序组件库
+Merger_unique user
+欢迎入职~
+20250613出账演练
+招聘规划
+小程序API配置
+Dapp
+面试专群-小程序&前端
+小程序讨论
+SHEIN 联名卡 - 脑爆会
+后续招聘战役对齐
+250529-develop-diff-modify
+Payment AI
+年度账单
+jCARD
+日常工作
+小游戏开发
+view-data
+讨论-花借与淘宝是如何相促进的
+实时链路在用户量增大的情况下的稳定性review
+zadig研发迭代体验群
+存款FY2024闭关项目组
+processor前期技术准备
+repo拆分后问题复盘
+历史表迁移
+迭代管理组
+Shein co-branded card
+应用repo拆分
+DQ Accounts
+[重要]0623 护卡-交易攻击
+【QA】INST-GW错误告警
+0529出账
+Processor调研
+R&D DATA Team
+DQ新规则QA测试
+view升级切流
+viewx读库故障应急方案
+Virtual card & Multiple card V1.0
+CR
+Update PIN & balance inquiry
+国庆保障
+Migration营销返现支持
+[credit]交易一条龙
+PM招聘讨论
+数据分析工具
+1228出账问题
+SOFIPO 合规自查
+interest calculation update-240410
+5.1基础设施保障
+Fraud Agent Check
+issue-240414-cat计算异常
+调整交易类型规范
+payment not apply 退利息
+[PROD] Marketing业务提醒
+账单自动化用例汇报
+0318迭代发布至gray引起激活接口报错 复盘
+利息退还
+营销动态限额-240321
+Data Dictionary
+换卡费问题
+DQ180+未实现
+返现和营销业务风险问题答复准备
+【QA】APP-GW错误告警
+营销接入用户标签-230329
+Pomelo入账应急（2024-02-15）
+性能问题
+20240206营销生产活动配置支持
+db支持专项群
+Debt restructure
+业务ABTest能力支持-特征平台第一个场景
+【Metersphere】采买计划讨论组
+开发API思路
+【240111迭代】- develop-240111-migrationv05
+营销免息券项目-1221
+生产环境稳定性专项
+数据运营
+view更新同步
+哥伦比亚-一人多卡ko
+outing小群
+还款分配
+1116迭代项目群
+R&D讲师
+客户第一...
+view支持查询authNo&pomeloTransactionId
+中间件发展
+营销免息券通知
+1212临时
+性能小达人
+R&D Devops
+Turbo 0.8.1 迭代需求评审
+迁移内部小群
+09-19 kai 转正
+NEW STORIAN
+[migration]-F&F激活处理通知
+新人训练营机制研讨
+生产数据库连接问题
+R&D导师群
+账单测试沟通群
+Stori Core应急群
+评估-哥XXX
+核心沟通群
+扩容
+redshift prod
+【22号入账文件未达异常】
+Debit营销
+生产环境准备
+水平扩容
+PCI调整
+线上开量支持
+安全达人
+pomelo压测
+20230427迭代
+backoffice-0413-release
+DQ CR
+Corebanking Gateway
+与pomelo联合压测
+安全生产 - Task
+数据校验
+04.02 变更review
+app线下集成测试
+230309迭代群
+230224迭代群
+230116迭代群
+Stori Core 1st transaction
+核心银行项目群
+生产部署讨论
+Debit Core System
+存款产品
+123456789
+学习计划
+技术方案选型（3.11）
+小程序-每日打卡
+容量评估&压测
+哥伦比亚-预启动
+学习计划 - 袁毅

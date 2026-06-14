@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "projects": {
+    "AI": {
+      "aliases": [
+        "AI",
+        "StoriClaw",
+        "Claw",
+        "Salad",
+        "Agent",
+        "LLM"
+      ],
+      "priority": "P0"
+    },
+    "Wallet Home": {
+      "aliases": [
+        "Wallet Home",
+        "Deposit Only",
+        "Dormant",
+        "Wallet",
+        "沉睡用户",
+        "沉默用户",
+        "休眠用户",
+        "睡眠用户",
+        "Dormant User",
+        "Dormant Users"
+      ],
+      "priority": "P0"
+    },
+    "BIPA": {
+      "aliases": [
+        "BIPA",
+        "Bill Payment"
+      ],
+      "priority": "P0"
+    },
+    "TU": {
+      "aliases": [
+        "TU",
+        "Topup",
+        "Recargas"
+      ],
+      "priority": "P0"
+    },
+    "Home": {
+      "aliases": [
+        "Home",
+        "Loginless",
+        "PLH",
+        "Productless"
+      ],
+      "priority": "P1"
+    },
+    "Marketing": {
+      "aliases": [
+        "Marketing",
+        "Campaign",
+        "CRM",
+        "Push",
+        "Coupon",
+        "Voucher",
+        "Promotion",
+        "Dormant User Reactivation",
+        "Reactivation",
+        "Retention",
+        "Cashback",
+        "Discount",
+        "营销",
+        "活动",
+        "优惠券",
+        "召回",
+        "复购",
+        "留存",
+        "沉睡用户召回",
+        "沉默用户召回",
+        "休眠用户召回",
+        "沉睡用户营销",
+        "用户召回",
+        "用户留存",
+        "优惠活动",
+        "营销活动"
+      ],
+      "priority": "P0"
+    }
+  },
+  "matching": {
+    "caseSensitive": false,
+    "shortAliasMode": "standalone_token",
+    "overlappingAliasMode": "longest_match_wins",
+    "globalSearchDeniedAliases": [
+      "AI",
+      "TU",
+      "Agent",
+      "Home"
+    ]
+  }
+}

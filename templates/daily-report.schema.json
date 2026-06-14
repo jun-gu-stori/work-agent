@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyReport",
+  "type": "object",
+  "required": [
+    "run_date",
+    "window",
+    "sections",
+    "meta"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "run_date": {
+      "type": "string"
+    },
+    "window": {
+      "type": "object"
+    },
+    "sections": {
+      "type": "object",
+      "required": [
+        "summary",
+        "project_progress",
+        "direct_team_activity",
+        "extended_team_activity",
+        "risks_blockers",
+        "decisions",
+        "action_items",
+        "needs_my_attention",
+        "coverage_notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "object",
+          "required": [
+            "content",
+            "message_ids"
+          ],
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "message_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "project_progress": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "project",
+              "priority",
+              "highlights",
+              "status_note",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "string"
+              },
+              "highlights": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status_note": {
+                "type": "string"
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "direct_team_activity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "member_name",
+              "highlights",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "member_name": {
+                "type": "string"
+              },
+              "highlights": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "extended_team_activity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "member_name",
+              "highlights",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "member_name": {
+                "type": "string"
+              },
+              "highlights": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "risks_blockers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title",
+              "detail",
+              "severity",
+              "project",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "decision",
+              "context",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string"
+              },
+              "context": {
+                "type": "string"
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "action_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "owner",
+              "due_hint",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "item": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "due_hint": {
+                "type": "string"
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "needs_my_attention": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "reason",
+              "message_ids",
+              "evidence_strength"
+            ],
+            "properties": {
+              "item": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "message_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_strength": {
+                "type": "string",
+                "enum": [
+                  "strong",
+                  "medium",
+                  "weak",
+                  "none"
+                ]
+              }
+            }
+          }
+        },
+        "coverage_notes": {
+          "type": "object",
+          "required": [
+            "content",
+            "stats"
+          ],
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "stats": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "model",
+        "generated_at",
+        "disclaimer"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "disclaimer": {
+          "type": "string"
+        },
+        "usage": {
+          "type": "object",
+          "properties": {
+            "prompt_tokens": {
+              "type": "number"
+            },
+            "completion_tokens": {
+              "type": "number"
+            },
+            "total_tokens": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    }
+  }
+}
