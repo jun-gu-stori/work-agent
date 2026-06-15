@@ -96,14 +96,19 @@ export function extractEventsConservative(messages, projectRegistry) {
     if (gs < 1) continue;
     let confidence = "medium";
     if (gs > 1) confidence = "high";
+    const ts = messageTimestamp(message);
     extracted.push({
       event_id: stableEventId(message.message_id, eventType),
       message_id: message.message_id,
       event_type: eventType,
       confidence,
       text_snippet: snippet(text),
-      chat_id: message.chat_id,
-      group_name: message.group_name,
+      chat_id: messageChannelId(message),
+      group_name: messageChannelName(message),
+      channel_name: messageChannelName(message),
+      source: message.source ?? null,
+      timestamp: ts,
+      create_time: ts,
       matched_projects: [...(message.matched_projects || [])],
       team_relevance_score: message.team_relevance_score ?? 0,
       sender_name: message.sender_name ?? null,
@@ -113,12 +118,18 @@ export function extractEventsConservative(messages, projectRegistry) {
 }
 
 export function slimMessage(message) {
+  const ts = messageTimestamp(message);
+  const channelName = messageChannelName(message);
   return {
     message_id: message.message_id,
-    create_time: message.create_time,
+    create_time: ts,
+    created_at: ts,
+    timestamp: ts,
     text: message.text,
-    chat_id: message.chat_id,
-    group_name: message.group_name,
+    chat_id: messageChannelId(message),
+    group_name: channelName,
+    channel_name: channelName,
+    source: message.source ?? null,
     sender_user_id: message.sender_user_id ?? null,
     sender_name: message.sender_name ?? null,
     sender_team_scope: message.sender_team_scope ?? "unknown",
@@ -160,11 +171,23 @@ function dedupeByMessageId(messages) {
   return out;
 }
 
+function messageChannelId(message) {
+  return message?.chat_id ?? message?.channel_id ?? null;
+}
+
+function messageTimestamp(message) {
+  return message?.create_time ?? message?.created_at ?? null;
+}
+
+function messageChannelName(message) {
+  return message?.group_name ?? message?.channel_name ?? null;
+}
+
 function deriveTopActiveGroups(messages, limit) {
   const lim = typeof limit === "number" ? limit : 10;
   const counts = new Map();
   for (const m of messages || []) {
-    const chatId = m.chat_id;
+    const chatId = messageChannelId(m);
     if (!chatId) continue;
     const entry = counts.get(chatId) || {
       chat_id: chatId,
@@ -243,7 +266,7 @@ export function buildLlmInput(
     const chatId = group.chat_id;
     if (!chatId) continue;
     const inGroup = allMessages.filter(
-      (m) => m.chat_id === chatId && eligible(m),
+      (m) => messageChannelId(m) === chatId && eligible(m),
     );
     inGroup.sort(
       (a, b) => activeGroupSortKey(b, p0Set) - activeGroupSortKey(a, p0Set),

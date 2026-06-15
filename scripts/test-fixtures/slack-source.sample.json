@@ -1,0 +1,54 @@
+{
+  "runDate": "2026-06-12",
+  "window": {
+    "start": "2026-06-11T00:00:00+08:00",
+    "end": "2026-06-12T00:00:00+08:00",
+    "timezone": "Asia/Shanghai"
+  },
+  "channels": [
+    {
+      "channel_id": "C_TEST",
+      "name": "test-channel",
+      "messages_read": 2
+    }
+  ],
+  "messages": [
+    {
+      "source": "slack",
+      "channel_id": "C_TEST",
+      "channel_name": "test-channel",
+      "message_id": "om_feishu_dup",
+      "created_at": "2026-06-11T11:00:00.000Z",
+      "sender_user_id": "U_dup",
+      "sender_name": "Dup Slack",
+      "text": "Slack loses dedup",
+      "thread_ts": null,
+      "matched_projects": [
+        "AI"
+      ],
+      "sender_team_scope": "unknown",
+      "mentioned_team_members": []
+    },
+    {
+      "source": "slack",
+      "channel_id": "C_TEST",
+      "channel_name": "test-channel",
+      "message_id": "slack:only",
+      "created_at": "2026-06-11T08:00:00.000Z",
+      "sender_user_id": "U_only",
+      "sender_name": "Slack Only",
+      "text": "Slack-only early",
+      "thread_ts": null,
+      "matched_projects": [],
+      "sender_team_scope": "direct_team",
+      "mentioned_team_members": [],
+      "team_relevance_score": 3
+    }
+  ],
+  "coverage": {
+    "channels_scanned_count": 1,
+    "active_channels_count": 1,
+    "messages_read": 2,
+    "matched_project_messages_count": 1
+  }
+}

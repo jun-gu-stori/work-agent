@@ -106,7 +106,10 @@ export function toTraceRecord(msgOrEvent, maxCharsPerMessage) {
     sender_team_scope: msgOrEvent.sender_team_scope ?? "unknown",
     mentioned_team_members: msgOrEvent.mentioned_team_members || [],
     matched_projects: [...(msgOrEvent.matched_projects || [])],
-    created_at: msgOrEvent.create_time ?? null,
+    created_at: msgOrEvent.create_time ?? msgOrEvent.created_at ?? msgOrEvent.timestamp ?? null,
+    timestamp: msgOrEvent.timestamp ?? msgOrEvent.create_time ?? msgOrEvent.created_at ?? null,
+    source: msgOrEvent.source ?? null,
+    channel_name: msgOrEvent.channel_name ?? msgOrEvent.group_name ?? null,
     text_snippet: truncate(textSource, maxCharsPerMessage),
   };
 }
@@ -132,15 +135,20 @@ function mergeMessageRecords(existing, incoming) {
 }
 
 function eventToMessageRecord(event) {
+  const ts = event.timestamp ?? event.create_time ?? event.created_at ?? null;
+  const channelName = event.channel_name ?? event.group_name ?? null;
   return {
     message_id: event.message_id,
     chat_id: event.chat_id,
-    group_name: event.group_name,
+    group_name: event.group_name ?? channelName,
+    channel_name: channelName,
+    source: event.source ?? null,
+    timestamp: ts,
     sender_name: event.sender_name,
     sender_team_scope: event.sender_team_scope ?? "unknown",
     mentioned_team_members: event.mentioned_team_members || [],
     matched_projects: event.matched_projects || [],
-    create_time: event.create_time ?? null,
+    create_time: ts,
     text: event.text,
     text_snippet: event.text_snippet,
     team_relevance_score: event.team_relevance_score ?? 0,
@@ -275,7 +283,7 @@ function selectImportantCandidates(
   for (const g of groupSources) {
     const chatId = g.chat_id;
     const pool = allMessages.filter(
-      (m) => m.chat_id === chatId && !primaryEventMessageIds.has(m.message_id),
+      (m) => (m.chat_id ?? m.channel_id) === chatId && !primaryEventMessageIds.has(m.message_id),
     );
     if (!pool.length) continue;
     pool.sort(
@@ -307,10 +315,14 @@ function slimRefFromEvent(ev) {
 }
 
 function slimRefFromMessage(msg) {
+  const ts = msg.timestamp ?? msg.create_time ?? msg.created_at ?? null;
   return {
     event_id: null,
     message_id: msg.message_id,
-    text_snippet: truncate(msg.text_snippet, 80),
+    text_snippet: truncate(msg.text_snippet ?? msg.text, 80),
+    source: msg.source ?? null,
+    timestamp: ts,
+    channel_name: msg.channel_name ?? msg.group_name ?? null,
   };
 }
 

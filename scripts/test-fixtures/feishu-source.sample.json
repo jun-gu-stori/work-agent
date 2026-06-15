@@ -1,0 +1,66 @@
+{
+  "window": {
+    "start": "2026-06-11T00:00:00+08:00",
+    "end": "2026-06-12T00:00:00+08:00",
+    "timezone": "Asia/Shanghai"
+  },
+  "groups": [
+    {
+      "chat_id": "oc_test",
+      "name": "Test Group",
+      "project": "AI",
+      "priority": "P0"
+    }
+  ],
+  "messages": [
+    {
+      "message_id": "om_feishu_only",
+      "create_time": "2026-06-11 09:00",
+      "text": "Feishu-only message",
+      "chat_id": "oc_test",
+      "group_name": "Test Group",
+      "sender_user_id": "ou_a",
+      "sender_name": "Alice",
+      "sender_team_scope": "direct_team",
+      "mentioned_team_members": [],
+      "matched_projects": [
+        "AI"
+      ],
+      "team_relevance_score": 4
+    },
+    {
+      "message_id": "om_feishu_dup",
+      "create_time": "2026-06-11 10:00",
+      "text": "Feishu wins dedup",
+      "chat_id": "oc_test",
+      "group_name": "Test Group",
+      "sender_user_id": "ou_b",
+      "sender_name": "Bob",
+      "sender_team_scope": "unknown",
+      "mentioned_team_members": [],
+      "matched_projects": [],
+      "team_relevance_score": 0
+    },
+    {
+      "message_id": "om_feishu_late",
+      "create_time": "2026-06-11 12:00",
+      "text": "Later feishu message",
+      "chat_id": "oc_test",
+      "group_name": "Test Group",
+      "sender_user_id": "ou_c",
+      "sender_name": "Carol",
+      "sender_team_scope": "extended_team",
+      "mentioned_team_members": [],
+      "matched_projects": [
+        "Marketing"
+      ],
+      "team_relevance_score": 2
+    }
+  ],
+  "coverage": {
+    "active_groups_count": 1,
+    "groups_collected": 1,
+    "messages_total": 3,
+    "messages_with_project_match": 2
+  }
+}

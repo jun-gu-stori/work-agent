@@ -3,6 +3,8 @@ import { pathToFileURL } from "url";
 import { parseArgs, getString, getBool } from "./lib/parse-args.mjs";
 import { readJson, writeJson, outputDirForDate } from "./lib/paths.mjs";
 import { runCollect } from "./collect-feishu.mjs";
+import { runMergeSources } from "./merge-sources.mjs";
+import { runBuildAnalysisInput } from "./lib/analysis-input-builder.mjs";
 import { runAnalyzeDailyReport } from "./analyze-daily-report.mjs";
 import {
   DEFAULT_ROOT_FOLDER_TOKEN,
@@ -12,6 +14,8 @@ import {
 function plannedNpmCommands(runDate, rootFolderToken) {
   const commands = [
     "npm run collect -- --run-date " + runDate + " --compact",
+    "npm run merge:sources -- --run-date " + runDate,
+    "npm run build:analysis-input -- --run-date " + runDate,
     "npm run analyze:daily -- --run-date " + runDate,
   ];
   let publishCmd = "npm run publish:daily -- --run-date " + runDate;
@@ -77,12 +81,16 @@ function buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt) {
 
 async function runDryRunPipeline({ runDate, rootFolderToken, startedAt }) {
   const commands = plannedNpmCommands(runDate, rootFolderToken);
-  console.log("[1/3] Collecting...");
+  console.log("[1/5] Collect...");
   console.log(commands[0]);
-  console.log("[2/3] Analyzing...");
+  console.log("[2/5] Merge...");
   console.log(commands[1]);
-  console.log("[3/3] Publishing...");
+  console.log("[3/5] Build analysis input...");
   console.log(commands[2]);
+  console.log("[4/5] Analyze...");
+  console.log(commands[3]);
+  console.log("[5/5] Publish...");
+  console.log(commands[4]);
   const finishedAt = new Date();
   const result = buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt);
   const relOut = path.join("output", runDate, "daily-pipeline-result.dry-run.json");
@@ -99,7 +107,7 @@ async function runDryRunPipeline({ runDate, rootFolderToken, startedAt }) {
 }
 
 async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
-  console.log("[1/3] Collecting...");
+  console.log("[1/5] Collect...");
   const collectArgs = { ...args, compact: true };
   let collectResult;
   try {
@@ -115,7 +123,23 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
     process.exit(1);
   }
 
-  console.log("[2/3] Analyzing...");
+  console.log("[2/5] Merge...");
+  try {
+    runMergeSources({ "run-date": runDate });
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+
+  console.log("[3/5] Build analysis input...");
+  try {
+    runBuildAnalysisInput({ "run-date": runDate });
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+
+  console.log("[4/5] Analyze...");
   let analyzeResult;
   try {
     analyzeResult = await runAnalyzeDailyReport(args);
@@ -134,7 +158,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
     analyzeResult.usage?.total_tokens ??
     0;
 
-  console.log("[3/3] Publishing...");
+  console.log("[5/5] Publish...");
   const mdPath = path.join(outputDirForDate(runDate), "daily-report.md");
   let publishResult;
   try {
@@ -182,6 +206,8 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       success: true,
       doc_token: publishResult.document?.token ?? null,
       doc_url: docUrl,
+      doc_title: publishResult.document?.title ?? null,
+      title_verified: publishResult.title_verified ?? null,
     },
   };
   writeJson(path.join("output", runDate, "daily-pipeline-result.json"), pipelineResult);
