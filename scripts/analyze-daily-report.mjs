@@ -7,6 +7,7 @@ import { chatCompletion, DEFAULT_OPENROUTER_MODEL } from './lib/openrouter-clien
 import { computeReportQuality } from './lib/report-quality.mjs';
 import { validateDailyReport, looksLikeSchemaEcho } from './lib/report-schema-validator.mjs';
 import { normalizeReport, collectInputMessageIds } from './lib/report-normalizer.mjs';
+import { loadSourceMessagesForTable, buildSourceTable, appendSourceTableToMarkdown } from './lib/source-table-builder.mjs';
 
 const SECTION = {
   summary: String.fromCharCode(0x4eca,0x65e5,0x6458,0x8981),
@@ -263,6 +264,18 @@ export async function runAnalyzeDailyReport(args = parseArgs()) {
   report = normalized.report;
   report._normalization_warnings = normalizationWarnings;
 
+  const sourceLoaded = loadSourceMessagesForTable(runDate);
+  report.source_table = buildSourceTable({
+    messages: sourceLoaded.messages,
+    groups: sourceLoaded.groups,
+  });
+  if (sourceLoaded.warnings?.length) {
+    report._normalization_warnings = [
+      ...report._normalization_warnings,
+      ...sourceLoaded.warnings.map((w) => 'source_table:' + w),
+    ];
+  }
+
   if (debug) {
     writeJson(path.join(dir, 'debug-normalized-json.json'), report);
   }
@@ -297,7 +310,7 @@ export async function runAnalyzeDailyReport(args = parseArgs()) {
   const jsonPath = path.join(dir, 'daily-report.json');
   writeJson(jsonPath, report);
   const mdPath = path.join(dir, 'daily-report.md');
-  fs.writeFileSync(mdPath, renderDailyReportMd(report), 'utf8');
+  fs.writeFileSync(mdPath, appendSourceTableToMarkdown(renderDailyReportMd(report), report.source_table), 'utf8');
   return {
     ok: true,
     runDate,

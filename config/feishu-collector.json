@@ -74,6 +74,11 @@
         "id": "notification",
         "pattern": "纯通知|发布通知|ticket通知|自动通知",
         "reason": "notification_only"
+      },
+      {
+        "id": "develop_temp_cicd",
+        "pattern": "^develop-\\d{6,8}-.+",
+        "reason": "pattern_excluded"
       }
     ],
     "priorityOverrides": [

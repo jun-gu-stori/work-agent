@@ -14,6 +14,6 @@ assert(active>0,"mock should activate part of groups");
 assert(active<total,"mock should not activate all groups");
 assert(result.token_usage&&result.token_usage.model_tokens===0,"token_usage.model_tokens");
 assert(result.audit&&typeof result.audit==="object","audit object");
-const excludedSkipped=(result.skipped_groups||[]).filter((g)=>g.reason==="excluded");
+const excludedSkipped=(result.skipped_groups||[]).filter((g)=>g.reason==="excluded"||g.reason==="pattern_excluded");
 assert(excludedSkipped.length>0,"expected excluded skipped_groups");
 console.log("test:feishu-active-scan ok",{active,total});

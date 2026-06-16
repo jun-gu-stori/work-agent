@@ -56,19 +56,21 @@ export function loadMaxGroupsScanned() {
   return cfg.max_groups_scanned ?? cfg.budget?.maxProbeConversations ?? 150;
 }
 
-function isExcludedByRules(name, exactExcludes, excludePatterns) {
+export function getExclusionReason(name, exactExcludes, excludePatterns) {
   const nameKey = String(name || "").toLowerCase();
-  if (exactExcludes.has(nameKey)) return true;
+  if (exactExcludes.has(nameKey)) return "excluded";
   for (const entry of excludePatterns) {
     const pattern = entry?.pattern;
     if (!pattern) continue;
     try {
-      if (new RegExp(pattern, "i").test(String(name || ""))) return true;
+      if (new RegExp(pattern, "i").test(String(name || ""))) {
+        return entry.reason || "pattern_excluded";
+      }
     } catch (err) {
       void err;
     }
   }
-  return false;
+  return null;
 }
 
 const MOCK_EXACT_EXCLUDED_NAME = "Productless Home项目群";
@@ -118,9 +120,10 @@ export function selectCandidateGroups({
 
   for (const group of discoveredGroups) {
     if (!group?.chat_id) continue;
-    if (isExcludedByRules(group.name, exactExcludes, excludePatterns)) {
+    const exclusionReason = getExclusionReason(group.name, exactExcludes, excludePatterns);
+    if (exclusionReason) {
       if (!excludedIds.has(group.chat_id)) {
-        excluded.push({ chat_id: group.chat_id, name: group.name, reason: "excluded" });
+        excluded.push({ chat_id: group.chat_id, name: group.name, reason: exclusionReason });
         excludedIds.add(group.chat_id);
       }
       continue;
@@ -143,9 +146,10 @@ export function selectCandidateGroups({
 
   for (const group of manualGroups) {
     if (!group?.chat_id) continue;
-    if (isExcludedByRules(group.name, exactExcludes, excludePatterns)) {
+    const exclusionReason = getExclusionReason(group.name, exactExcludes, excludePatterns);
+    if (exclusionReason) {
       if (!excludedIds.has(group.chat_id)) {
-        excluded.push({ chat_id: group.chat_id, name: group.name, reason: "excluded" });
+        excluded.push({ chat_id: group.chat_id, name: group.name, reason: exclusionReason });
         excludedIds.add(group.chat_id);
       }
       continue;

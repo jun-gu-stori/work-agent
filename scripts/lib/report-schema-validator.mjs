@@ -38,7 +38,7 @@ export function validateDailyReport(parsed, _schema) {
   }
 
 
-  const allowedRoot = new Set(['run_date', 'window', 'sections', 'meta', '_normalization_warnings', 'generation', 'report_quality']);
+  const allowedRoot = new Set(['run_date', 'window', 'sections', 'meta', '_normalization_warnings', 'generation', 'report_quality', 'source_table']);
   for (const key of Object.keys(parsed)) {
     if (!allowedRoot.has(key)) {
       errors.push('root: unexpected field "' + key + '"');
@@ -94,6 +94,16 @@ export function validateDailyReport(parsed, _schema) {
       if (!Array.isArray(rq.team_members_detected) || !rq.team_members_detected.every((x) => typeof x === 'string')) {
         errors.push('report_quality.team_members_detected: expected string[]');
       }
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(parsed, 'source_table')) {
+    const st = parsed.source_table;
+    if (!isPlainObject(st)) {
+      pushType(errors, 'source_table', 'object', Array.isArray(st) ? 'array' : typeof st);
+    } else {
+      if (!Array.isArray(st.rows)) errors.push('source_table.rows: expected array');
+      if (!isPlainObject(st.totals)) pushType(errors, 'source_table.totals', 'object', typeof st.totals);
     }
   }
 

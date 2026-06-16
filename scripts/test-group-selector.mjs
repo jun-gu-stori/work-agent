@@ -8,6 +8,7 @@ function assert(c, m) { if (!c) throw new Error(m); }
 const matcherState = loadProjectMatcher();
 const exactExcludes = new Set([ph.toLowerCase()]);
 const excludePatterns = [{ pattern: String.fromCharCode(0x798f,0x5229) }];
+const developPattern = [{ id: "develop_temp_cicd", pattern: "^develop-\\d{6,8}-.+", reason: "pattern_excluded" }];
 
 const manualGroups = [
   { chat_id: "m1", name: "StoriClaw group", project: "AI", priority: "P0", enabled: true },
@@ -15,12 +16,14 @@ const manualGroups = [
 ];
 
 const walletDaily = "Wallet " + String.fromCharCode(72,111,109,101) + " daily standup";
+const developGroupName = "develop-260511-salad-olla-cicd-init";
 const discoveredGroups = [
   { chat_id: "mock_wallet_home_standup", name: walletDaily },
   { chat_id: "mock_welfare_group", name: welfare },
   { chat_id: "mock_random_infra", name: "Random infrastructure chat" },
   { chat_id: "mock_marketing_push", name: "Marketing Push campaign" },
   { chat_id: "mock_productless_home", name: ph },
+  { chat_id: "mock_develop_cicd", name: developGroupName },
   ...manualGroups.map((g) => ({ chat_id: g.chat_id, name: g.name })),
 ];
 
@@ -34,7 +37,22 @@ const result = selectCandidateGroups({
 
 assert(result.candidates.length >= 4, "expected manual plus keyword candidates");
 assert(result.excluded.length >= 2, "expected welfare and exact excluded");
-assert(result.excluded.every((g) => g.reason === "excluded"), "excluded reason");
+const welfareExcluded = result.excluded.find((g) => g.chat_id === "mock_welfare_group");
+assert(welfareExcluded && welfareExcluded.reason === "pattern_excluded", "welfare pattern_excluded");
+
+const exactExcluded = result.excluded.find((g) => g.chat_id === "mock_productless_home");
+assert(exactExcluded && exactExcluded.reason === "excluded", "exact excluded reason");
+
+const developResult = selectCandidateGroups({
+  discoveredGroups: [{ chat_id: "mock_develop_cicd", name: developGroupName }],
+  manualGroups: [],
+  exactExcludes: new Set(),
+  excludePatterns: developPattern,
+  matcherState,
+});
+const developExcluded = developResult.excluded.find((g) => g.chat_id === "mock_develop_cicd");
+assert(developExcluded && developExcluded.reason === "pattern_excluded", "develop pattern_excluded");
+assert(!developResult.candidates.some((g) => g.chat_id === "mock_develop_cicd"), "develop not in candidates");
 const ids = new Set(result.candidates.map((g) => g.chat_id));
 assert(ids.has("m1") && ids.has("m2"), "manual includes");
 assert(ids.has("mock_wallet_home_standup"), "wallet keyword match");
