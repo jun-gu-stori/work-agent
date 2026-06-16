@@ -10,9 +10,13 @@ import {
   DEFAULT_ROOT_FOLDER_TOKEN,
   publishDailyReport,
 } from "./lib/feishu-publisher.mjs";
+import { reportPipelineFailure } from "./lib/pipeline-failure.mjs";
+import { resolveDailyWindow } from "./lib/daily-window.mjs";
+import { checkFeishuUserAuth } from "./lib/feishu-auth-check.mjs";
 
 function plannedNpmCommands(runDate, rootFolderToken) {
   const commands = [
+    "npm run check:auth",
     "npm run collect -- --run-date " + runDate + " --compact",
     "npm run merge:sources -- --run-date " + runDate,
     "npm run build:analysis-input -- --run-date " + runDate,
@@ -24,6 +28,20 @@ function plannedNpmCommands(runDate, rootFolderToken) {
   }
   commands.push(publishCmd);
   return commands;
+}
+
+function collectPartialFromResult(collectResult) {
+  if (!collectResult) return { success: false };
+  const messagesRead =
+    collectResult.token_usage?.messages_read ??
+    collectResult.messages?.length ??
+    0;
+  const activeGroupsCount = collectResult.coverage?.active_groups_count ?? 0;
+  return {
+    success: true,
+    active_groups_count: activeGroupsCount,
+    messages_read: messagesRead,
+  };
 }
 
 function formatDuration(seconds) {
@@ -81,16 +99,18 @@ function buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt) {
 
 async function runDryRunPipeline({ runDate, rootFolderToken, startedAt }) {
   const commands = plannedNpmCommands(runDate, rootFolderToken);
-  console.log("[1/5] Collect...");
+  console.log("[1/6] Auth check...");
   console.log(commands[0]);
-  console.log("[2/5] Merge...");
+  console.log("[2/6] Collect...");
   console.log(commands[1]);
-  console.log("[3/5] Build analysis input...");
+  console.log("[3/6] Merge...");
   console.log(commands[2]);
-  console.log("[4/5] Analyze...");
+  console.log("[4/6] Build analysis input...");
   console.log(commands[3]);
-  console.log("[5/5] Publish...");
+  console.log("[5/6] Analyze...");
   console.log(commands[4]);
+  console.log("[6/6] Publish...");
+  console.log(commands[5]);
   const finishedAt = new Date();
   const result = buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt);
   const relOut = path.join("output", runDate, "daily-pipeline-result.dry-run.json");
@@ -107,36 +127,68 @@ async function runDryRunPipeline({ runDate, rootFolderToken, startedAt }) {
 }
 
 async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
+  console.log("Auth check...");
+  try {
+    checkFeishuUserAuth();
+  } catch (err) {
+    reportPipelineFailure({ runDate, startedAt, step: "auth", err });
+  }
   console.log("[1/5] Collect...");
   const collectArgs = { ...args, compact: true };
   let collectResult;
   try {
     collectResult = await runCollect(collectArgs);
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
+    reportPipelineFailure({ runDate, startedAt, step: "collect", err });
   }
   if (collectResult.skipped) {
-    console.error(
-      "collect_skipped: " + (collectResult.reason || "collect step was skipped"),
-    );
-    process.exit(1);
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "collect",
+      err: Object.assign(new Error(collectResult.reason || "collect step was skipped"), {
+        code: "collect_skipped",
+      }),
+      partial: {
+        collect: {
+          success: false,
+          skipped: true,
+          reason: collectResult.reason || null,
+        },
+      },
+    });
   }
 
   console.log("[2/5] Merge...");
   try {
     runMergeSources({ "run-date": runDate });
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "merge",
+      err,
+      partial: {
+        collect: collectPartialFromResult(collectResult),
+        merge: { success: false, skipped: false },
+      },
+    });
   }
 
   console.log("[3/5] Build analysis input...");
   try {
     runBuildAnalysisInput({ "run-date": runDate });
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "build_analysis_input",
+      err,
+      partial: {
+        collect: collectPartialFromResult(collectResult),
+        merge: { success: true, skipped: false },
+      },
+    });
   }
 
   console.log("[4/5] Analyze...");
@@ -144,8 +196,17 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   try {
     analyzeResult = await runAnalyzeDailyReport(args);
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "analyze",
+      err,
+      partial: {
+        collect: collectPartialFromResult(collectResult),
+        merge: { success: true, skipped: false },
+        analyze: { success: false, skipped: false },
+      },
+    });
   }
 
   const dailyReportPath = path.join("output", runDate, "daily-report.json");
@@ -169,9 +230,17 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       dryRun: false,
     });
   } catch (err) {
-    const code = err?.code || "publish_failed";
-    console.error(code + ": " + (err instanceof Error ? err.message : String(err)));
-    process.exit(1);
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "publish",
+      err,
+      partial: {
+        collect: collectPartialFromResult(collectResult),
+        merge: { success: true, skipped: false },
+        analyze: { success: true, skipped: false },
+      },
+    });
   }
 
   writeJson(path.join("output", runDate, "publish-result.json"), publishResult);
@@ -223,17 +292,34 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   });
 }
 
+export function resolvePipelineRunDate(args) {
+  const resolved = resolveDailyWindow(args);
+  args["run-date"] = resolved.runDate;
+  return resolved;
+}
+
 export async function runDailyPipeline(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
-  const runDate = getString(args, "run-date");
-  if (!runDate) {
-    throw Object.assign(new Error("missing_run_date: --run-date is required"), {
-      code: "missing_run_date",
+  const startedAt = new Date();
+  let resolved;
+  try {
+    resolved = resolvePipelineRunDate(args);
+  } catch (err) {
+    throw err;
+  }
+  const runDate = resolved.runDate;
+  if (resolved.skip) {
+    reportPipelineFailure({
+      runDate,
+      startedAt,
+      step: "schedule",
+      err: Object.assign(new Error(resolved.reason || "no_report_day"), {
+        code: "no_report_day",
+      }),
     });
   }
   const dryRun = getBool(args, "dry-run", false);
   const rootFolderToken = getString(args, "root-folder-token", DEFAULT_ROOT_FOLDER_TOKEN);
-  const startedAt = new Date();
 
   if (dryRun) {
     await runDryRunPipeline({ runDate, rootFolderToken, startedAt });
@@ -243,6 +329,7 @@ export async function runDailyPipeline(argv = process.argv.slice(2)) {
   await runLivePipeline({ args, runDate, rootFolderToken, startedAt });
   return { dry_run: false, runDate };
 }
+
 
 async function main() {
   try {

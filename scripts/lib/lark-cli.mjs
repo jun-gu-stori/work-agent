@@ -1,4 +1,8 @@
 import { spawnSync } from "child_process";
+import {
+  isFeishuAuthExpiredMessage,
+  createFeishuAuthExpiredError,
+} from "./feishu-auth-errors.mjs";
 
 const DEFAULT_BIN = "lark-cli";
 
@@ -6,8 +10,21 @@ export function runLarkCli(args, { bin = process.env.LARK_CLI_BIN || DEFAULT_BIN
   const result = spawnSync(bin, args, { cwd, encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });
   if (result.error) throw new Error("Failed to spawn " + bin + ": " + result.error.message);
   if (result.status !== 0) {
-    const err = (result.stderr || result.stdout || "").trim();
-    throw new Error("lark-cli exited " + result.status + ": " + err);
+    const stderr = (result.stderr || "").trim();
+    const stdout = (result.stdout || "").trim();
+    const errText = stderr || stdout || "";
+    if (isFeishuAuthExpiredMessage(errText)) {
+      const authErr = createFeishuAuthExpiredError(
+        errText || "lark-cli exited " + result.status + ": Feishu auth failed",
+      );
+      authErr.stderr = stderr;
+      authErr.stdout = stdout;
+      throw authErr;
+    }
+    const err = new Error("lark-cli exited " + result.status + ": " + errText);
+    err.stderr = stderr;
+    err.stdout = stdout;
+    throw err;
   }
   const out = (result.stdout || "").trim();
   if (!out) return null;

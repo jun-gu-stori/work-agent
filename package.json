@@ -14,7 +14,7 @@
     "test:team-attribution": "node scripts/test-team-attribution.mjs",
     "debug:lark-probe": "node scripts/debug-lark-message-probe.mjs",
     "test:lark-message-parser": "node scripts/test-lark-message-parser.mjs",
-    "test": "npm run test:daily-window && npm run test:feishu-active-scan && npm run test:feishu-collect-mock && npm run test:slack-collect-mock && npm run test:group-selector && npm run test:team-attribution && npm run test:lark-message-parser && npm run test:event-extractor && npm run test:analysis-compactor && npm run test:report-normalizer && npm run test:analysis-input-builder && npm run test:source-merger && npm run test:feishu-publisher",
+    "test": "npm run test:daily-window && npm run test:feishu-active-scan && npm run test:feishu-collect-mock && npm run test:slack-collect-mock && npm run test:group-selector && npm run test:team-attribution && npm run test:lark-message-parser && npm run test:event-extractor && npm run test:analysis-compactor && npm run test:report-normalizer && npm run test:analysis-input-builder && npm run test:source-merger && npm run test:feishu-publisher && npm run test:feishu-auth-errors && npm run test:daily-pipeline-auth && npm run test:feishu-auth-check && npm run test:daily-pipeline-run-date",
     "debug:lark-mention-shape": "node scripts/debug-lark-mention-shape.mjs",
     "test:event-extractor": "node scripts/test-event-extractor.mjs",
     "extract-feishu-events": "node scripts/extract-feishu-events.mjs",
@@ -30,6 +30,11 @@
     "test:source-merger": "node scripts/test-source-merger.mjs",
     "build:analysis-input": "node scripts/compact-analysis-input.mjs",
     "test:analysis-input-builder": "node scripts/test-analysis-input-builder.mjs",
-    "test:feishu-publisher": "node scripts/test-feishu-publisher.mjs"
+    "test:feishu-publisher": "node scripts/test-feishu-publisher.mjs",
+    "test:feishu-auth-errors": "node scripts/test-feishu-auth-errors.mjs",
+    "test:daily-pipeline-auth": "node scripts/test-daily-pipeline-auth.mjs",
+    "check:auth": "node scripts/check-feishu-auth.mjs",
+    "test:feishu-auth-check": "node scripts/test-feishu-auth-check.mjs",
+    "test:daily-pipeline-run-date": "node scripts/test-daily-pipeline-run-date.mjs"
   }
 }
