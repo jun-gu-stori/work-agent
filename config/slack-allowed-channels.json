@@ -1,0 +1,14 @@
+{
+  "channels": [
+    {
+      "channel_id": "C_MOCK_TEAM",
+      "name": "mock-team-ai",
+      "enabled": true
+    },
+    {
+      "channel_id": "C08UA70F7NG",
+      "name": "ai-engineering",
+      "enabled": false
+    }
+  ]
+}

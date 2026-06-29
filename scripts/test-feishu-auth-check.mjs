@@ -58,4 +58,28 @@ try {
 }
 assert(threw, "expired throws");
 
+const needsRefreshPayload = {
+  identities: {
+    user: {
+      status: "needs_refresh",
+      available: true,
+      openId: "ou_refresh_user",
+      userName: "Refresh User",
+      message: "Access token will auto-refresh on the next API call",
+      token_status: "needs_refresh",
+      expires_at: "2026-06-17T12:00:00.000Z",
+    },
+  },
+};
+
+const parsedNeedsRefresh = parseAuthStatusPayload(needsRefreshPayload);
+assert(parsedNeedsRefresh.userReady === true, "parsed needs_refresh ready");
+
+const needsRefresh = checkFeishuUserAuth({ runLarkCli: () => needsRefreshPayload });
+assert(needsRefresh.ok === true, "needs_refresh ok");
+assert(needsRefresh.open_id === "ou_refresh_user", "needs_refresh open_id");
+assert(needsRefresh.status === "needs_refresh", "needs_refresh status");
+assert(needsRefresh.token_status === "needs_refresh", "needs_refresh token_status");
+assert(needsRefresh.expires_at === "2026-06-17T12:00:00.000Z", "needs_refresh expires_at");
+
 console.log("test-feishu-auth-check: ok");

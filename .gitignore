@@ -1,3 +1,8 @@
 output/
 node_modules/
 .tmp/
+auth/
+/.tmp-*
+*.hex
+.sc.hex
+stagepaths.txt

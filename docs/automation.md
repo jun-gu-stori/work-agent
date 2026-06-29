@@ -2,22 +2,19 @@
 
 ## Overview
 
-Unattended daily runs use **macOS launchd** to invoke the work-agent pipeline every weekday morning. The job runs in your user session (LaunchAgents), uses the repo on disk, and appends standard output and standard error to a log file. No browser or interactive steps are automated. **Feishu / lark-cli login** must be done manually (never in launchd).
+Unattended daily runs use **macOS launchd** to invoke the work-agent pipeline every weekday morning. No browser or interactive steps are automated. Feishu lark-cli login must be done manually when needed.
 
-Typical flow:
+The job runs in your user session (LaunchAgents), uses the repo on disk, and appends standard output and standard error to a log file. Typical flow:
 
-1. **launchd** at 8:00 AM local.
-2. `npm run daily` without `--run-date` (today in `Asia/Shanghai`).
-3. Auth check, collect, merge, analyze, publish.
+1. **launchd** fires at 8:00 AM local time.
+3. The pipeline checks auth, collects Feishu data, merges, analyzes, and publishes the daily report on allowed days.
 
 ---
 
+2. `npm run daily` resolves **today’s run date** in `Asia/Shanghai` (no `--run-date` needed).
 ## `npm run check:auth`
 
-Verifies **lark-cli** user auth before the pipeline.
-
-- **Success:** JSON with `ok: true`, exit 0.
-- **Failure:** JSON on stderr with `ok: false`, `error_code`, `hint`, `message`; exit 1.
+Use before scheduling or after auth errors:
 
 ```bash
 npm run check:auth
@@ -25,81 +22,51 @@ npm run check:auth
 
 ---
 
+- **Success:** JSON with `ok: true`, exit 0.
+- **Failure:** JSON on stderr with `ok: false`, `error_code`, `hint`, `message`; exit 1.
+
+Orchestrates: check:auth, collect, merge, build analysis input, analyze, publish.
+
 ## `npm run daily` (no `--run-date`)
 
-Orchestrates check:auth through publish via run-daily-pipeline.mjs.
-
-Omit `--run-date` to use **today** in `Asia/Shanghai` (`YYYY-MM-DD`).
+**Run date:** Omit `--run-date` to use today in `Asia/Shanghai` (`YYYY-MM-DD`). Fits 8:00 AM local launchd when the Mac uses China Standard Time.
 
 ```bash
 npm run daily
 ```
 
-Artifacts: `output/<run-date>/`; failures: `daily-pipeline-result.json`.
+Optional: `npm run daily -- --dry-run`. Artifacts: `output/<run-date>/`; failures write `daily-pipeline-result.json`.
 
 ---
+
+Runs npm run check:auth. Verifies **lark-cli** user auth is valid for pipeline steps.
 
 ## launchd (8:00 AM daily)
 
 ### Install
 
-1. Copy the plist to your user LaunchAgents folder (com.work-agent.daily.plist).
-2. Set WorkingDirectory to your work-agent clone (example below).
-3. Run: launchctl load (full path to that plist).
+3. Load with launchctl load (see below).
 
-### Plist
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.work-agent.daily</string>
-  <key>WorkingDirectory</key>
-  <string>/Users/gujun/Documents/repo/work-agent</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/bash</string>
-    <string>-lc</string>
-    <string>cd /Users/gujun/Documents/repo/work-agent && npm run daily >> ~/Library/Logs/work-agent-daily.log 2>&1</string>
-  </array>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key>
-    <integer>8</integer>
-    <key>Minute</key>
-    <integer>0</integer>
-  </dict>
-  <key>RunAtLoad</key>
-  <false/>
-  <key>StandardOutPath</key>
-  <string>/Users/gujun/Library/Logs/work-agent-daily.log</string>
-  <key>StandardErrorPath</key>
-  <string>/Users/gujun/Library/Logs/work-agent-daily.log</string>
-</dict>
-</plist>
-```
-
-> **Note:** Replace WorkingDirectory and log paths if your clone or home directory differs.
-
----
-
-## Sunday (`no_report_day`)
-
-With `Asia/Shanghai`, **Sunday** run dates skip the pipeline (`no_report_day`).
-Writes `output/<run-date>/daily-pipeline-result.json` with `step`: `schedule`, `error_code`: `no_report_day`. Exit 1 is expected.
-
----
-
-## When Feishu tokens are invalid
-
-npm run check:auth fails. npm run daily stops at auth.
-daily-pipeline-result.json: step auth, error_code feishu_auth_expired, hint lark-cli auth login.
-
-Run lark-cli auth login manually. Never automate login in launchd.
-
+1. Copy the plist into your user LaunchAgents directory as com.work-agent.daily.plist
 ```bash
-lark-cli auth login
-npm run check:auth
-npm run daily
+launchctl load com.work-agent.daily.plist
 ```
+(use full path to the plist file)
+
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>Label</key><string>com.work-agent.daily</string><key>ProgramArguments</key><array><string>/bin/bash</string><string>-lc</string><key>WorkingDirectory</key><string>/Users/gujun/Documents/repo/work-agent</string><key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict><key>RunAtLoad</key><false/><key>StandardOutPath</key><string>WORK_AGENT_LOG</string><key>StandardErrorPath</key><string>WORK_AGENT_LOG</string></dict></plist>
+<string>PLACEHOLDER_BASH_LC</string></array>## Sunday (`no_report_day`)
+
+Run date uses `Asia/Shanghai`. On **Sunday**, the pipeline skips with `no_report_day` (step schedule). Writes `daily-pipeline-result.json` under output. Exit 1 is expected.
+
+---
+
+## When Feishu auth needs renewal
+
+Re-auth manually: lark-cli auth login. Never automate login in launchd.
+
+
+## Slack conversation policy
+
+Exact match only. Config: config/slack-conversation-policy.json. Include overrides exclude. No default prefix blacklist. dangerous_channel_prefixes is opt-in in JSON only.
+Auto-discovery summary prints excluded_by_policy and after-policy type counts.

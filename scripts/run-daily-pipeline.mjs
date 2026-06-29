@@ -13,15 +13,24 @@ import {
 import { reportPipelineFailure } from "./lib/pipeline-failure.mjs";
 import { resolveDailyWindow } from "./lib/daily-window.mjs";
 import { checkFeishuUserAuth } from "./lib/feishu-auth-check.mjs";
+import { checkSlackAuth } from "./lib/slack-auth-check.mjs";
+import { runSlackCollect } from "./collectors/slack-collector.mjs";
+import { isSlackEnabled, getSlackConfig } from "./lib/slack-config.mjs";
+import { readJsonl } from "./lib/raw-jsonl.mjs";
 
 function plannedNpmCommands(runDate, rootFolderToken) {
   const commands = [
     "npm run check:auth",
     "npm run collect -- --run-date " + runDate + " --compact",
+  ];
+  if (isSlackEnabled()) {
+    commands.push("npm run collect:slack -- --run-date " + runDate);
+  }
+  commands.push(
     "npm run merge:sources -- --run-date " + runDate,
     "npm run build:analysis-input -- --run-date " + runDate,
     "npm run analyze:daily -- --run-date " + runDate,
-  ];
+  );
   let publishCmd = "npm run publish:daily -- --run-date " + runDate;
   if (rootFolderToken && rootFolderToken !== DEFAULT_ROOT_FOLDER_TOKEN) {
     publishCmd += " --root-folder-token " + rootFolderToken;
@@ -30,12 +39,13 @@ function plannedNpmCommands(runDate, rootFolderToken) {
   return commands;
 }
 
-function collectPartialFromResult(collectResult) {
+function collectPartialFromResult(collectResult, slackMessagesRead = 0) {
   if (!collectResult) return { success: false };
-  const messagesRead =
+  const feishuMessagesRead =
     collectResult.token_usage?.messages_read ??
     collectResult.messages?.length ??
     0;
+  const messagesRead = feishuMessagesRead + slackMessagesRead;
   const activeGroupsCount = collectResult.coverage?.active_groups_count ?? 0;
   return {
     success: true,
@@ -56,6 +66,10 @@ function printSummary({
   runDate,
   durationSeconds,
   messagesRead,
+  feishuMessagesRead,
+  slackMessagesRead,
+  slackEnabled = false,
+  eventsExtracted,
   coverageScore,
   tokenUsage,
   docUrl,
@@ -64,6 +78,11 @@ function printSummary({
   console.log("Run date: " + runDate);
   console.log("Duration: " + formatDuration(durationSeconds));
   console.log("Messages read: " + messagesRead);
+  console.log("  - Feishu: " + feishuMessagesRead);
+  if (slackEnabled) {
+    console.log("  - Slack: " + slackMessagesRead);
+  }
+  console.log("Events extracted: " + eventsExtracted);
   console.log("Coverage score: " + coverageScore);
   console.log("Token usage: " + tokenUsage);
   console.log("Document URL: " + (docUrl || "(none)"));
@@ -99,18 +118,25 @@ function buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt) {
 
 async function runDryRunPipeline({ runDate, rootFolderToken, startedAt }) {
   const commands = plannedNpmCommands(runDate, rootFolderToken);
+  const mergeIdx = isSlackEnabled() ? 3 : 2;
+  const buildIdx = mergeIdx + 1;
+  const analyzeIdx = buildIdx + 1;
+  const publishIdx = analyzeIdx + 1;
   console.log("[1/6] Auth check...");
   console.log(commands[0]);
   console.log("[2/6] Collect...");
   console.log(commands[1]);
+  if (isSlackEnabled()) {
+    console.log(commands[2]);
+  }
   console.log("[3/6] Merge...");
-  console.log(commands[2]);
+  console.log(commands[mergeIdx]);
   console.log("[4/6] Build analysis input...");
-  console.log(commands[3]);
+  console.log(commands[buildIdx]);
   console.log("[5/6] Analyze...");
-  console.log(commands[4]);
+  console.log(commands[analyzeIdx]);
   console.log("[6/6] Publish...");
-  console.log(commands[5]);
+  console.log(commands[publishIdx]);
   const finishedAt = new Date();
   const result = buildDryRunResult(runDate, rootFolderToken, startedAt, finishedAt);
   const relOut = path.join("output", runDate, "daily-pipeline-result.dry-run.json");
@@ -130,6 +156,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   console.log("Auth check...");
   try {
     checkFeishuUserAuth();
+    await checkSlackAuth();
   } catch (err) {
     reportPipelineFailure({ runDate, startedAt, step: "auth", err });
   }
@@ -141,6 +168,18 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   } catch (err) {
     reportPipelineFailure({ runDate, startedAt, step: "collect", err });
   }
+  let slackMessagesRead = 0;
+  if (isSlackEnabled()) {
+    try {
+      const slackResult = await runSlackCollect({ ...collectArgs, "run-date": runDate });
+      if (!slackResult.skipped) {
+        slackMessagesRead = slackResult.messages_read ?? slackResult.messages_found ?? 0;
+      }
+    } catch (err) {
+      reportPipelineFailure({ runDate, startedAt, step: "collect_slack", err, partial: { collect: collectPartialFromResult(collectResult, slackMessagesRead) } });
+    }
+  }
+
   if (collectResult.skipped) {
     reportPipelineFailure({
       runDate,
@@ -169,7 +208,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       step: "merge",
       err,
       partial: {
-        collect: collectPartialFromResult(collectResult),
+        collect: collectPartialFromResult(collectResult, slackMessagesRead),
         merge: { success: false, skipped: false },
       },
     });
@@ -185,7 +224,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       step: "build_analysis_input",
       err,
       partial: {
-        collect: collectPartialFromResult(collectResult),
+        collect: collectPartialFromResult(collectResult, slackMessagesRead),
         merge: { success: true, skipped: false },
       },
     });
@@ -202,7 +241,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       step: "analyze",
       err,
       partial: {
-        collect: collectPartialFromResult(collectResult),
+        collect: collectPartialFromResult(collectResult, slackMessagesRead),
         merge: { success: true, skipped: false },
         analyze: { success: false, skipped: false },
       },
@@ -236,7 +275,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       step: "publish",
       err,
       partial: {
-        collect: collectPartialFromResult(collectResult),
+        collect: collectPartialFromResult(collectResult, slackMessagesRead),
         merge: { success: true, skipped: false },
         analyze: { success: true, skipped: false },
       },
@@ -247,10 +286,11 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
 
   const finishedAt = new Date();
   const durationSeconds = (finishedAt.getTime() - startedAt.getTime()) / 1000;
-  const messagesRead =
+  const feishuMessagesRead =
     collectResult.token_usage?.messages_read ??
     collectResult.messages?.length ??
     0;
+  const messagesRead = feishuMessagesRead + (slackMessagesRead || 0);
   const activeGroupsCount = collectResult.coverage?.active_groups_count ?? 0;
   const docUrl = publishResult.document?.url ?? null;
 
@@ -282,10 +322,15 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   writeJson(path.join("output", runDate, "daily-pipeline-result.json"), pipelineResult);
 
   console.log("Done.");
+  const eventsExtracted = dailyReport.report_quality?.events_used ?? "(none)";
   printSummary({
     runDate,
     durationSeconds,
     messagesRead,
+    feishuMessagesRead,
+    slackEnabled: isSlackEnabled(),
+    slackMessagesRead: isSlackEnabled() ? slackMessagesRead || 0 : 0,
+    eventsExtracted,
     coverageScore: coverageScore ?? "(none)",
     tokenUsage: totalTokens,
     docUrl,
