@@ -10,6 +10,25 @@ const TEXT_MENTION_PATTERN = new RegExp(
   "g",
 );
 
+
+const SURNAME_PINYIN_MAP = {
+  陈: "chen",
+  杨: "yang",
+  林: "lin",
+  张: "zhang",
+  赖: "lai",
+  潘: "pan",
+  黄: "huang",
+  项: "xiang",
+  孙: "sun",
+  彭: "peng",
+  谭: "tan",
+  储: "chu",
+  卢: "lu",
+  余: "yu",
+};
+
+const TEXT_MENTION_DELIMITERS = new Set([",", "，", "。", "！", "!", "?", "\n"]);
 export function loadTeamRegistry() {
   return readJson("config/team-registry.json");
 }
@@ -25,34 +44,98 @@ function memberRecord(name, user_id, scope) {
   return { name, user_id, team_scope: scope };
 }
 
+function titleCasePinyin(pinyin) {
+  if (!pinyin) return "";
+  return pinyin.charAt(0).toUpperCase() + pinyin.slice(1).toLowerCase();
+}
+
+function surnamePinyinFromMemberName(name) {
+  if (!name) return null;
+  const surname = String(name).trim().charAt(0);
+  return SURNAME_PINYIN_MAP[surname] ?? null;
+}
+
+function registerAliasKey(byAlias, key, rec) {
+  if (key && !byAlias.has(key)) {
+    byAlias.set(key, rec);
+  }
+}
+
+function registerMemberLookup(byName, byEnName, byAlias, member, rec) {
+  const nameKey = normalizeMemberName(member.name);
+  if (nameKey && !byName.has(nameKey)) {
+    byName.set(nameKey, rec);
+  }
+  const enNameKey = normalizeMemberName(member.en_name);
+  if (enNameKey && !byEnName.has(enNameKey)) {
+    byEnName.set(enNameKey, rec);
+  }
+  const surnamePinyin = surnamePinyinFromMemberName(member.name);
+  if (enNameKey && surnamePinyin) {
+    registerAliasKey(byAlias, `${enNameKey}.${surnamePinyin}`, rec);
+    registerAliasKey(
+      byAlias,
+      normalizeMemberName(`${member.en_name} ${titleCasePinyin(surnamePinyin)}`),
+      rec,
+    );
+  }
+}
+
+function lookupMemberByTextKey(key, lookup) {
+  if (lookup.byName.has(key)) {
+    return lookup.byName.get(key);
+  }
+  if (lookup.byEnName.has(key)) {
+    return lookup.byEnName.get(key);
+  }
+  if (lookup.byAlias.has(key)) {
+    return lookup.byAlias.get(key);
+  }
+  return null;
+}
+
+function isTextMentionKeyBoundary(rest, keyLen) {
+  if (rest.length === keyLen) return true;
+  const next = rest.charAt(keyLen);
+  if (TEXT_MENTION_DELIMITERS.has(next)) return true;
+  if (next === " " || next === "\t") return true;
+  return false;
+}
+
 export function buildTeamLookup(registry) {
   const byUserId = new Map();
   const byName = new Map();
+  const byEnName = new Map();
+  const byAlias = new Map();
 
   for (const member of registry.direct_team || []) {
     const rec = { name: member.name, user_id: member.user_id, scope: SCOPE_DIRECT };
     byUserId.set(member.user_id, rec);
-    const key = normalizeMemberName(member.name);
-    if (key && !byName.has(key)) {
-      byName.set(key, rec);
-    }
+    registerMemberLookup(byName, byEnName, byAlias, member, rec);
   }
   for (const member of registry.extended_team || []) {
     const rec = { name: member.name, user_id: member.user_id, scope: SCOPE_EXTENDED };
     if (!byUserId.has(member.user_id)) {
       byUserId.set(member.user_id, rec);
     }
-    const key = normalizeMemberName(member.name);
-    if (key && !byName.has(key)) {
-      byName.set(key, rec);
-    }
+    registerMemberLookup(byName, byEnName, byAlias, member, rec);
   }
 
   const byNameKeysLongestFirst = [...byName.keys()].sort(
     (a, b) => b.length - a.length,
   );
+  const textMentionKeysLongestFirst = [
+    ...new Set([...byName.keys(), ...byEnName.keys()]),
+  ].sort((a, b) => b.length - a.length);
 
-  return { byUserId, byName, byNameKeysLongestFirst };
+  return {
+    byUserId,
+    byName,
+    byNameKeysLongestFirst,
+    byEnName,
+    byAlias,
+    textMentionKeysLongestFirst,
+  };
 }
 
 export function normalizeSender(raw) {
@@ -159,6 +242,14 @@ export function matchTeamMember(user_id, name, lookup) {
     const entry = lookup.byName.get(nameKey);
     return memberRecord(entry.name, entry.user_id, entry.scope);
   }
+  if (nameKey && lookup.byEnName.has(nameKey)) {
+    const entry = lookup.byEnName.get(nameKey);
+    return memberRecord(entry.name, entry.user_id, entry.scope);
+  }
+  if (nameKey && lookup.byAlias.has(nameKey)) {
+    const entry = lookup.byAlias.get(nameKey);
+    return memberRecord(entry.name, entry.user_id, entry.scope);
+  }
   return null;
 }
 
@@ -167,7 +258,7 @@ function extractTextMentionNames(text, lookup) {
   if (!s.includes(TEXT_MENTION_AT)) return [];
   const found = [];
   const seenNames = new Set();
-  const keys = lookup.byNameKeysLongestFirst || [];
+  const keys = lookup.textMentionKeysLongestFirst || [];
 
   for (let i = 0; i < s.length; i++) {
     if (s.charAt(i) !== TEXT_MENTION_AT) continue;
@@ -175,8 +266,8 @@ function extractTextMentionNames(text, lookup) {
     const restLower = rest.toLowerCase();
     let matched = null;
     for (const key of keys) {
-      if (restLower.startsWith(key)) {
-        matched = lookup.byName.get(key);
+      if (restLower.startsWith(key) && isTextMentionKeyBoundary(restLower, key.length)) {
+        matched = lookupMemberByTextKey(key, lookup);
         break;
       }
     }

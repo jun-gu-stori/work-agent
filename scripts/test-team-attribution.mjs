@@ -1,5 +1,7 @@
 import {
   buildTeamLookup,
+  loadTeamRegistry,
+  matchTeamMember,
   normalizeSender,
   attachTeamAttribution,
   summarizeTeamCoverage,
@@ -120,5 +122,46 @@ assert(summary.mentioned_direct_team_messages_count >= 1);
 assert(summary.team_relevant_messages_count >= 1);
 assert(summary.active_team_members.length === 2);
 assert(summary.top_team_members_by_message_count[0].message_count === 2);
+
+const realLookup = buildTeamLookup(loadTeamRegistry());
+
+function assertMatch(name, expectedName, expectedScope) {
+  const m = matchTeamMember(null, name, realLookup);
+  if (expectedName === null) {
+    assert(m === null, `expected null for ${name}, got ${JSON.stringify(m)}`);
+    return;
+  }
+  assert(m !== null, `expected match for ${name}`);
+  assert(m.name === expectedName, `name for ${name}: expected ${expectedName}, got ${m.name}`);
+  assert(m.team_scope === expectedScope, `scope for ${name}: expected ${expectedScope}, got ${m.team_scope}`);
+}
+
+assertMatch("shawn.zhang", "张鑫", "direct_team");
+assertMatch("Shawn Zhang", "张鑫", "direct_team");
+assertMatch("wei.peng", "彭帷", "extended_team");
+assertMatch("Wei Peng", "彭帷", "extended_team");
+assertMatch("leonardo.gonzalez", null);
+
+const aliasMentionMsg = attachTeamAttribution(
+  {
+    sender: { id: "ou_unknown_external", name: "External Guest" },
+    text: "cc @Shawn Zhang @Wei Peng",
+  },
+  realLookup,
+  { projectRegistry },
+);
+assert(aliasMentionMsg.mentioned_team_members.some((m) => m.name === "张鑫"));
+assert(aliasMentionMsg.mentioned_team_members.some((m) => m.name === "彭帷"));
+
+const noIanMsg = attachTeamAttribution(
+  {
+    sender: { id: "ou_unknown_external", name: "External Guest" },
+    text: "Storians confirmation policy",
+  },
+  realLookup,
+  { projectRegistry },
+);
+assert(!noIanMsg.mentioned_team_members.some((m) => m.name === "陈超帆"));
+
 
 console.log("test:team-attribution ok");
