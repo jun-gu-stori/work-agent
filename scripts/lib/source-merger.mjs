@@ -1,57 +1,11 @@
-const FEISHU_TZ_SUFFIX = "+08:00";
+import {
+  feishuCreateTimeToIso,
+  normalizeFeishuMessage,
+  normalizeSlackMessage,
+  toUnifiedMessage,
+} from "./message-normalizer.mjs";
 
-export function feishuCreateTimeToIso(createTime) {
-  if (createTime == null || createTime === "") return null;
-  const s = String(createTime).trim();
-  const space = s.indexOf(" ");
-  if (space <= 0) return null;
-  const datePart = s.slice(0, space);
-  const timePart = s.slice(space + 1).trim();
-  if (datePart.length !== 10 || datePart[4] !== "-" || datePart[7] !== "-") return null;
-  const tp = timePart.split(":");
-  if (tp.length < 2 || tp.length > 3) return null;
-  const hh = tp[0];
-  const mm = tp[1];
-  const ss = tp[2] != null ? tp[2] : "00";
-  if (hh.length !== 2 || mm.length !== 2) return null;
-  return datePart + "T" + hh + ":" + mm + ":" + ss + FEISHU_TZ_SUFFIX;
-}
-
-export function normalizeFeishuMessage(raw) {
-  return {
-    source: "feishu",
-    message_id: raw.message_id,
-    created_at: feishuCreateTimeToIso(raw.create_time),
-    text: raw.text ?? "",
-    channel_id: raw.chat_id ?? null,
-    channel_name: raw.group_name ?? null,
-    sender_user_id: raw.sender_user_id ?? raw.sender?.id ?? null,
-    sender_name: raw.sender_name ?? raw.sender?.name ?? null,
-    thread_ts: null,
-    matched_projects: raw.matched_projects || [],
-    sender_team_scope: raw.sender_team_scope ?? "unknown",
-    mentioned_team_members: raw.mentioned_team_members || [],
-    team_relevance_score: raw.team_relevance_score ?? 0,
-  };
-}
-
-export function normalizeSlackMessage(raw) {
-  return {
-    source: "slack",
-    message_id: raw.message_id,
-    created_at: raw.created_at ?? null,
-    text: raw.text ?? "",
-    channel_id: raw.channel_id ?? null,
-    channel_name: raw.channel_name ?? null,
-    sender_user_id: raw.sender_user_id ?? null,
-    sender_name: raw.sender_name ?? null,
-    thread_ts: raw.thread_ts ?? null,
-    matched_projects: raw.matched_projects || [],
-    sender_team_scope: raw.sender_team_scope ?? "unknown",
-    mentioned_team_members: raw.mentioned_team_members || [],
-    team_relevance_score: raw.team_relevance_score ?? 0,
-  };
-}
+export { feishuCreateTimeToIso, normalizeFeishuMessage, normalizeSlackMessage };
 
 function pickWindow(feishuSource, slackSource) {
   if (feishuSource?.window) return feishuSource.window;
@@ -77,7 +31,12 @@ function sourceMeta(present, messagesCount, coverage, warning) {
   return meta;
 }
 
-export function mergeSources({ runDate, feishuSource = null, slackSource = null }) {
+export function mergeSources({
+  runDate,
+  feishuSource = null,
+  slackSource = null,
+  preNormalized = false,
+}) {
   const hasFeishu = feishuSource != null;
   const hasSlack = slackSource != null;
 
@@ -109,19 +68,19 @@ export function mergeSources({ runDate, feishuSource = null, slackSource = null 
   const normalized = [];
   if (hasFeishu) {
     for (const msg of feishuSource.messages || []) {
-      normalized.push(normalizeFeishuMessage(msg));
+      normalized.push(preNormalized ? msg : toUnifiedMessage(msg, "feishu"));
     }
   }
   if (hasSlack) {
     for (const msg of slackSource.messages || []) {
-      normalized.push(normalizeSlackMessage(msg));
+      normalized.push(preNormalized ? msg : toUnifiedMessage(msg, "slack"));
     }
   }
 
   const seen = new Set();
   const deduped = [];
   for (const msg of normalized) {
-    const id = msg.message_id;
+    const id = msg.source + ":" + msg.message_id;
     if (!id || seen.has(id)) continue;
     seen.add(id);
     deduped.push(msg);

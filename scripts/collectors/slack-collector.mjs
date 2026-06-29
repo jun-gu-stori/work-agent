@@ -2,7 +2,7 @@ import path from "path";
 import { pathToFileURL } from "url";
 import { parseArgs, getBool, getString } from "../lib/parse-args.mjs";
 import { outputDirForDate } from "../lib/paths.mjs";
-import { resolveDailyWindow, windowToUnixSeconds } from "../lib/daily-window.mjs";
+import { resolveDailyWindow, windowToUnixSeconds, slackTsInWindow, formatSlackWindowLog } from "../lib/daily-window.mjs";
 import { isSlackEnabled, getSlackConfig } from "../lib/slack-config.mjs";
 import { createSlackClient, slackTsToIso, formatSlackApiStats } from "../lib/slack-client.mjs";
 import { writeJsonl } from "../lib/raw-jsonl.mjs";
@@ -18,6 +18,16 @@ import {
 } from "../lib/slack-discovery-cache.mjs";
 
 const MAX_PER_CHANNEL = 200;
+
+export function logSlackCollectionWindow(window) {
+  const formatted = formatSlackWindowLog(window);
+  console.log("Slack collection window: " + formatted.isoStart + " ~ " + formatted.isoEnd);
+  console.log("Slack collection window unix: oldest=" + formatted.oldest + " latest=" + formatted.latest);
+}
+
+export function isSlackCollectMessageInWindow(ts, window) {
+  return slackTsInWindow(ts, window);
+}
 
 export function describeSlackCollectMode(config) {
   const manualCount = config && config.manualChannelNames ? config.manualChannelNames.length : 0;
@@ -474,6 +484,7 @@ export async function runSlackCollect(args) {
   const fetchFn = args.fetchFn;
   const client = createSlackClient({ token: config.token, fetchFn });
   const range = windowToUnixSeconds(resolved.window);
+  logSlackCollectionWindow(resolved.window);
   const outPath = path.join(outputDirForDate(resolved.runDate), "raw", "slack.jsonl");
 
   if (dryRun) {
@@ -622,7 +633,7 @@ export async function runSlackCollect(args) {
     return withApiStats(collectResult, client);
   }
 
-  const records = await collectMessagesFromChannels(client, channelList, range);
+  const records = await collectMessagesFromChannels(client, channelList, range, resolved.window);
 
   const collectResult = {
     runDate: resolved.runDate,
@@ -679,22 +690,32 @@ export async function runSlackCollect(args) {
   return withApiStats(collectResult, client);
 }
 
-async function collectMessagesFromChannels(client, channelList, range) {
+export async function collectMessagesFromChannels(client, channelList, range, window) {
   const records = [];
   for (const channel of channelList) {
     const history = await client.getChannelHistory({
       channelId: channel.channel_id,
       oldest: String(range.start),
       latest: String(range.end),
+      inclusive: false,
       limit: MAX_PER_CHANNEL,
     });
     for (const msg of history) {
+      if (!slackTsInWindow(msg.ts, window)) continue;
       records.push(await recordFromSlackMessage(client, channel, msg, msg.ts));
       const replyCount = msg.reply_count || 0;
       if (replyCount > 0) {
         const threadTs = msg.thread_ts || msg.ts;
-        const replies = await client.getThreadReplies({ channelId: channel.channel_id, threadTs });
+        const replies = await client.getThreadReplies({
+          channelId: channel.channel_id,
+          threadTs,
+          oldest: String(range.start),
+          latest: String(range.end),
+          inclusive: false,
+        });
         for (const reply of replies) {
+          if (String(reply.ts) === String(threadTs)) continue;
+          if (!slackTsInWindow(reply.ts, window)) continue;
           records.push(await recordFromSlackMessage(client, channel, reply, threadTs));
         }
       }

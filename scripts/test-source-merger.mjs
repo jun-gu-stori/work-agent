@@ -40,19 +40,19 @@ assert(
 );
 
 const dup = both.messages.find((m) => m.message_id === "om_feishu_dup");
-assert(dup && dup.source === "feishu" && dup.text === "Feishu wins dedup", "dedup feishu wins");
-assert(both.messages.length === 4, "deduped total four messages");
+const dupSlack=both.messages.find((m)=>m.message_id==="om_feishu_dup" && m.source==="slack"); assert(dup && dup.source === "feishu" && dup.text === "Feishu wins dedup", "dedup feishu kept"); assert(dupSlack && dupSlack.text === "Slack loses dedup", "dedup slack kept");
+assert(both.messages.length === 5, "deduped total five messages with source key");
 
 const ids = both.messages.map((m) => m.message_id);
 assert(ids[0] === "om_feishu_only", "earliest feishu first");
-assert(ids[ids.length - 1] === "slack:only", "latest slack last");
+const last=both.messages[both.messages.length-1]; assert(last.source==="slack" && last.message_id==="om_feishu_dup", "latest slack dup last");
 const iso = feishuCreateTimeToIso("2026-06-11 20:43");
 assert(iso === "2026-06-11T20:43:00+08:00", "feishu create_time iso");
 assert(normalizeFeishuMessage(feishuSample.messages[0]).source === "feishu", "normalized source");
-assert(both.coverage.total_messages === 4, "coverage total_messages");
+assert(both.coverage.total_messages === 5, "coverage total_messages");
 assert(both.coverage.messages_by_source.feishu === 3, "feishu by source after dedup");
-assert(both.coverage.messages_by_source.slack === 1, "slack by source after dedup");
-assert(both.coverage.matched_project_messages_count === 2, "matched project count");
+assert(both.coverage.messages_by_source.slack === 2, "slack by source after dedup");
+assert(both.coverage.matched_project_messages_count === 3, "matched project count");
 assert(both.coverage.team_relevant_messages_count === 3, "team relevant count");
 assert(both.coverage.active_groups_count === 1, "active_groups_count");
 assert(both.coverage.active_channels_count === 1, "active_channels_count");

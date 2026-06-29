@@ -8,6 +8,7 @@ import {
   loadAnalysisSource,
   buildAnalysisCoverage,
 } from "./analysis-source-loader.mjs";
+import { writeExtractedEventsJsonl } from "./events-writer.mjs";
 
 export function runBuildAnalysisInput(args = parseArgs()) {
   let runDate = getString(args, "run-date");
@@ -41,6 +42,24 @@ export function runBuildAnalysisInput(args = parseArgs()) {
   const llmOutPath = path.join(dir, "feishu-llm-input.json");
   writeJson(outPath, compact);
   writeJson(llmOutPath, llmInput);
+
+  const eventsWrite = writeExtractedEventsJsonl(
+    runDate,
+    llmInput.extracted_events || [],
+  );
+  console.log(
+    "Extracted events: total=" +
+      eventsWrite.counts.total +
+      " feishu=" +
+      eventsWrite.counts.feishu +
+      " slack=" +
+      eventsWrite.counts.slack,
+  );
+  console.log("Events written:");
+  for (const p of Object.values(eventsWrite.paths)) {
+    console.log("  " + p);
+  }
+
   return {
     output_path: outPath,
     llm_input_path: llmOutPath,
@@ -48,5 +67,7 @@ export function runBuildAnalysisInput(args = parseArgs()) {
     runDate,
     audit: compact.audit,
     source_kind: loaded.kind,
+    events_paths: eventsWrite.paths,
+    events_counts: eventsWrite.counts,
   };
 }

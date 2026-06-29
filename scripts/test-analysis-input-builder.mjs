@@ -4,6 +4,8 @@ import { readJson, writeJson } from "./lib/paths.mjs";
 import { mergeSources } from "./lib/source-merger.mjs";
 import { loadAnalysisSource } from "./lib/analysis-source-loader.mjs";
 import { runBuildAnalysisInput } from "./lib/analysis-input-builder.mjs";
+import { EXTRACTED_EVENT_FIELDS } from "./lib/events-writer.mjs";
+import { readJsonl } from "./lib/raw-jsonl.mjs";
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -66,6 +68,8 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const feishuSample = readJson("scripts/test-fixtures/feishu-source.sample.json");
 const slackSample = readJson("scripts/test-fixtures/slack-source.sample.json");
+feishuSample.messages[0].text = "准备发布 AI 功能正式上线灰度";
+slackSample.messages[1].text = "Slack-only blocker 卡点 issue here";
 
 const merged = mergeSources({
   runDate,
@@ -78,6 +82,19 @@ try {
   const built = runBuildAnalysisInput({ "run-date": runDate });
   assert(built.warnings.length === 0, "merged build no loader warnings");
   const analysis = readJson(built.output_path);
+  assert(Array.isArray(analysis.events), "analysis events array");
+  assert(fs.existsSync(built.events_paths.feishu), "feishu events jsonl exists");
+  assert(fs.existsSync(built.events_paths.slack), "slack events jsonl exists");
+  assert(fs.existsSync(built.events_paths.all), "all events jsonl exists");
+  const feishuEvents = readJsonl(built.events_paths.feishu);
+  const slackEvents = readJsonl(built.events_paths.slack);
+  assert(feishuEvents.length > 0 && slackEvents.length > 0, "events per source");
+  const feishuKeyStr = Object.keys(feishuEvents[0]).sort().join(",");
+  const slackKeyStr = Object.keys(slackEvents[0]).sort().join(",");
+  assert(feishuKeyStr === slackKeyStr, "feishu and slack event keys match");
+  for (const key of EXTRACTED_EVENT_FIELDS) {
+    assert(Object.prototype.hasOwnProperty.call(feishuEvents[0], key), "feishu event field " + key);
+  }
   const sources = collectSources(analysis);
   assert(sources.has("feishu") && sources.has("slack"), "both sources in analysis output");
   const ids = collectMessageIds(analysis);

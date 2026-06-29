@@ -132,4 +132,13 @@ function convMpim(name) {
   assert(imFiltered.excludedByType.im === 0, "no im type exclusion");
 }
 
+
+{
+  const policy = loadSlackConversationPolicy({});
+  const conv = convChannel("cx-voc-stori-green");
+  assert(shouldExcludeByPolicy(conv, policy), "cx-voc-stori-green excluded");
+  const applied = applyConversationPolicy([conv], policy);
+  assert(applied.kept.length === 0, "cx-voc-stori-green not kept");
+}
+
 console.log("test-slack-conversation-policy: ok");

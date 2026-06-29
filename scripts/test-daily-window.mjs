@@ -1,4 +1,4 @@
-import { resolveDailyWindow } from "./lib/daily-window.mjs";
+import { resolveDailyWindow, windowToUnixSeconds, isUnixInDailyWindow } from "./lib/daily-window.mjs";
 function assert(c,m){if(!c)throw new Error(m);}
 const wed=resolveDailyWindow({"run-date":"2026-06-11"});
 assert(!wed.skip);
@@ -9,4 +9,19 @@ assert(mon.window.start.startsWith("2026-06-06"));
 assert(mon.window.end.startsWith("2026-06-08"));
 const sun=resolveDailyWindow({"run-date":"2026-06-14"});
 assert(sun.skip&&sun.reason==="no_report_day");
+const wed24=resolveDailyWindow({"run-date":"2026-06-24"});
+assert(!wed24.skip);
+assert(wed24.window.start.startsWith("2026-06-23"));
+assert(wed24.window.end.startsWith("2026-06-24"));
+const mon29=resolveDailyWindow({"run-date":"2026-06-29"});
+assert(!mon29.skip);
+assert(mon29.window.start.startsWith("2026-06-27"));
+assert(mon29.window.end.startsWith("2026-06-29"));
+const { start, end } = windowToUnixSeconds(wed24.window);
+assert(isUnixInDailyWindow(start, wed24.window), "start inclusive");
+assert(!isUnixInDailyWindow(end, wed24.window), "end exclusive");
+assert(!isUnixInDailyWindow(start - 1, wed24.window), "before start");
+assert(isUnixInDailyWindow(end - 1, wed24.window), "last second in window");
+const boundaryUtc = Math.floor(new Date("2026-06-22T16:00:00.000Z").getTime() / 1000);
+assert(isUnixInDailyWindow(boundaryUtc, wed24.window), "2026-06-22T16:00:00Z in Shanghai Wed window");
 console.log("test:daily-window ok");

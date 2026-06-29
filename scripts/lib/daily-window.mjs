@@ -50,3 +50,20 @@ export function resolveDailyWindow(args = {}) {
 export function windowToUnixSeconds(window) {
   return { start: Math.floor(new Date(window.start).getTime() / 1000), end: Math.floor(new Date(window.end).getTime() / 1000) };
 }
+
+export function isUnixInDailyWindow(unixSec, window) {
+  const { start, end } = windowToUnixSeconds(window);
+  const ts = Number(unixSec);
+  return Number.isFinite(ts) && ts >= start && ts < end;
+}
+
+export function slackTsInWindow(ts, window) {
+  const sec = Number(String(ts).split('.')[0]);
+  if (!Number.isFinite(sec)) return false;
+  return isUnixInDailyWindow(sec, window);
+}
+
+export function formatSlackWindowLog(window) {
+  const { start, end } = windowToUnixSeconds(window);
+  return { isoStart: window.start, isoEnd: window.end, oldest: start, latest: end };
+}

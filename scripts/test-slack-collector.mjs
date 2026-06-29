@@ -56,12 +56,21 @@ function makeFetchFn(options) {
       const channelId = body.get("channel");
       const historyByChannel = options.historyByChannel || {};
       let messages = historyByChannel[channelId];
-      if (messages === undefined) messages = [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }];
+      if (messages === undefined) messages = [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }];
       const limitRaw = body.get("limit");
       if (limitRaw != null && limitRaw !== "") {
         const limit = Number.parseInt(String(limitRaw), 10);
         if (Number.isFinite(limit)) messages = messages.slice(0, limit);
       }
+      return { ok: true, json: async () => ({ ok: true, messages, response_metadata: {} }) };
+    }
+    if (m === "conversations.replies") {
+      const body = parseListBody(init);
+      const channelId = body.get("channel");
+      const threadTs = body.get("ts");
+      const key = channelId + "|" + threadTs;
+      const repliesByThread = options.repliesByThread || {};
+      const messages = repliesByThread[key] ?? [];
       return { ok: true, json: async () => ({ ok: true, messages, response_metadata: {} }) };
     }
     if (m === "users.info") {
@@ -234,18 +243,18 @@ const autoResult = await runSlackCollect({
   "dry-run": true,
   fetchFn: makeFetchFn({
     listPages: [{ channelRows: [{ id: "Cdog", name: "dogfooding-stori", is_private: false, is_member: true, latest: "1781150000.000000" }], next: "" }],
-    historyByChannel: { Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }] },
+    historyByChannel: { Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }] },
   }),
 });
 assert(autoResult.channels_resolved === 1, "auto discovers active channel");
 assert(autoResult.messages_found === 1, "auto discovers messages");
 Reflect.set(process.env, "SLACK_CHANNELS", "auto,dogfooding-stori");
-const dedupeResult = await runSlackCollect({ "run-date": "2026-06-12", "dry-run": true, fetchFn: makeFetchFn({ listPages: [{ channelRows: [{ id: "Cdog", name: "dogfooding-stori", is_private: false, is_member: true, latest: "1781150000.000000" }], next: "" }], historyByChannel: { Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }] } }) });
+const dedupeResult = await runSlackCollect({ "run-date": "2026-06-12", "dry-run": true, fetchFn: makeFetchFn({ listPages: [{ channelRows: [{ id: "Cdog", name: "dogfooding-stori", is_private: false, is_member: true, latest: "1781150000.000000" }], next: "" }], historyByChannel: { Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }] } }) });
 assert(dedupeResult.channels_resolved === 1, "auto manual dedupe");
 Reflect.set(process.env, "SLACK_CHANNELS", "auto");
 const { discoverActiveConversations } = await import("./collectors/slack-collector.mjs");
 const { windowToUnixSeconds } = await import("./lib/daily-window.mjs");
-const imFetch = makeFetchFn({ listPages: [{ channelRows: [{ id: "D1", is_im: true, user: "U1", latest: "1781150000.000000" }], next: "" }], historyByChannel: { D1: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }] } });
+const imFetch = makeFetchFn({ listPages: [{ channelRows: [{ id: "D1", is_im: true, user: "U1", latest: "1781150000.000000" }], next: "" }], historyByChannel: { D1: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }] } });
 const imClient = createSlackClient({ token: "xoxp-test", fetchFn: imFetch });
 const imRange = windowToUnixSeconds({ start: "2026-06-11T00:00:00+08:00", end: "2026-06-12T00:00:00+08:00" });
 const imDisc = await discoverActiveConversations(imClient, "user_token", imRange, {
@@ -296,7 +305,7 @@ assert(nonMemberHistoryCalls==0, "public non-member no history");
 const noMetaFetch = makeFetchFn({
   listPages: [{ channelRows: [{ id: "Cnometa", name: "no-meta", is_private: false, is_member: true }], next: "" }],
   historyByChannel: {
-    Cnometa: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }],
+    Cnometa: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }],
   },
 });
 const noMetaClient = createSlackClient({ token: "xoxp-test", fetchFn: noMetaFetch });
@@ -324,7 +333,7 @@ const scopeFetch = makeFetchFn({
     next: "",
   }],
   historyByChannel: {
-    Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }],
+    Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }],
   },
 });
 const scopeClient = createSlackClient({ token: "xoxp-test", fetchFn: scopeFetch });
@@ -362,7 +371,7 @@ const dogRow = {
   latest: "1781150000.000000",
 };
 const dogHistory = {
-  Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1710000000.000001" }],
+  Cdog: [{ type: "message", user: "U1", text: "hi", ts: "1781110800.000001" }],
 };
 
 Reflect.set(process.env, "SLACK_CHANNELS", "auto");
@@ -421,4 +430,41 @@ assert(
 );
 assert(!manualOnlyListTypes.includes("im"), "manual only no im alone");
 assert(!manualOnlyListTypes.includes("mpim"), "manual only no mpim alone");
+
+{
+  const { resolveDailyWindow, windowToUnixSeconds, slackTsInWindow } = await import("./lib/daily-window.mjs");
+  const { collectMessagesFromChannels, isSlackCollectMessageInWindow } = await import("./collectors/slack-collector.mjs");
+  const winResolved = resolveDailyWindow({ "run-date": "2026-06-24" });
+  const collectWindow = winResolved.window;
+  const range = windowToUnixSeconds(collectWindow);
+  const parentSec = range.start + 3600;
+  const outsideSec = range.start - 3600;
+  const parentTs = parentSec + ".000001";
+  const outsideTs = outsideSec + ".000001";
+  assert(slackTsInWindow(parentTs, collectWindow), "parent ts in window");
+  assert(!slackTsInWindow(outsideTs, collectWindow), "outside ts not in window");
+  assert(isSlackCollectMessageInWindow(parentTs, collectWindow), "filter helper in window");
+  const threadKey = "Cthread|" + parentTs;
+  const windowFetch = makeFetchFn({
+    historyByChannel: {
+      Cthread: [{ type: "message", user: "U1", text: "parent", ts: parentTs, reply_count: 1 }],
+    },
+    repliesByThread: {
+      [threadKey]: [
+        { type: "message", user: "U1", text: "parent", ts: parentTs },
+        { type: "message", user: "U1", text: "old reply", ts: outsideTs },
+      ],
+    },
+  });
+  const windowClient = createSlackClient({ token: "xoxp-test", fetchFn: windowFetch });
+  const collected = await collectMessagesFromChannels(
+    windowClient,
+    [{ channel_id: "Cthread", name: "thread-test" }],
+    range,
+    collectWindow
+  );
+  assert(collected.length === 1, "only in-window parent kept");
+  assert(collected[0].text === "parent", "parent message kept");
+}
+
 console.log("test:slack-collector ok");
