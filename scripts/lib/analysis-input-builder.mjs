@@ -9,6 +9,7 @@ import {
   buildAnalysisCoverage,
 } from "./analysis-source-loader.mjs";
 import { writeExtractedEventsJsonl } from "./events-writer.mjs";
+import { writeRawAnalysisInputFromMerged } from "./raw-analysis-input-builder.mjs";
 
 export function runBuildAnalysisInput(args = parseArgs()) {
   let runDate = getString(args, "run-date");
@@ -43,6 +44,19 @@ export function runBuildAnalysisInput(args = parseArgs()) {
   writeJson(outPath, compact);
   writeJson(llmOutPath, llmInput);
 
+  let rawResult = null;
+  if (loaded.kind === "merged") {
+    rawResult = writeRawAnalysisInputFromMerged(runDate, loaded.data, {
+      sourceFile: path.join(dir, "merged-source.json"),
+    });
+    console.log(
+      "  - Raw analysis input written: " +
+        rawResult.output_path +
+        " messages=" +
+        rawResult.messages_count,
+    );
+  }
+
   const eventsWrite = writeExtractedEventsJsonl(
     runDate,
     llmInput.extracted_events || [],
@@ -69,5 +83,7 @@ export function runBuildAnalysisInput(args = parseArgs()) {
     source_kind: loaded.kind,
     events_paths: eventsWrite.paths,
     events_counts: eventsWrite.counts,
+    raw_output_path: rawResult?.output_path ?? null,
+    raw_messages_count: rawResult?.messages_count ?? 0,
   };
 }
