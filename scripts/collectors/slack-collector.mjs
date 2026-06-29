@@ -404,6 +404,18 @@ export function printAutoDiscoverySummary(opts) {
 }
 
 
+export function formatChannelCollectLabel(channel) {
+  const raw = channel.channel_name || channel.name;
+  if (!raw) return "#(unknown)";
+  return raw.startsWith("#") ? raw : "#" + raw;
+}
+
+export function printSlackCollectSummary({ activeCount, messagesFound, outputPath }) {
+  console.log("Active conversations: " + activeCount);
+  console.log("Messages found: " + messagesFound);
+  console.log("Output: " + outputPath);
+}
+
 export function formatChannelDebugLine(ch) {
   return ch.name + " id=" + ch.id + " is_private=" + ch.is_private + " is_member=" + ch.is_member;
 }
@@ -630,6 +642,7 @@ export async function runSlackCollect(args) {
       return withApiStats(Object.assign({ dry_run: true }, collectResult), client);
     }
     writeJsonl(outPath, []);
+    printSlackCollectSummary({ activeCount: 0, messagesFound: 0, outputPath: outPath });
     return withApiStats(collectResult, client);
   }
 
@@ -687,12 +700,22 @@ export async function runSlackCollect(args) {
   }
 
   writeJsonl(outPath, records);
+  printSlackCollectSummary({ activeCount: channelList.length, messagesFound: records.length, outputPath: outPath });
   return withApiStats(collectResult, client);
 }
 
 export async function collectMessagesFromChannels(client, channelList, range, window) {
   const records = [];
-  for (const channel of channelList) {
+  for (let i = 0; i < channelList.length; i++) {
+    const channel = channelList[i];
+    console.log(
+      "Collecting Slack channel " +
+        (i + 1) +
+        "/" +
+        channelList.length +
+        " " +
+        formatChannelCollectLabel(channel),
+    );
     const history = await client.getChannelHistory({
       channelId: channel.channel_id,
       oldest: String(range.start),

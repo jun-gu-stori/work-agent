@@ -18,6 +18,48 @@ import { runSlackCollect } from "./collectors/slack-collector.mjs";
 import { isSlackEnabled, getSlackConfig } from "./lib/slack-config.mjs";
 import { readJsonl } from "./lib/raw-jsonl.mjs";
 
+function logPipelineStepError(step, err) {
+  const e = err instanceof Error ? err : new Error(String(err ?? "unknown error"));
+  console.error("pipeline step failed: step=" + step);
+  console.error("  err.name: " + (e.name || "(none)"));
+  console.error("  err.message: " + (e.message || "(none)"));
+  console.error("  err.code: " + (e.code || "(none)"));
+  if (e.stack) console.error("  err.stack:\n" + e.stack);
+  const cause = e.cause;
+  if (cause != null) {
+    const c = cause instanceof Error ? cause : new Error(String(cause));
+    console.error("  err.cause.name: " + (c.name || "(none)"));
+    console.error("  err.cause.message: " + (c.message || "(none)"));
+    console.error("  err.cause.code: " + (c.code || "(none)"));
+    if (c.stack) console.error("  err.cause.stack:\n" + c.stack);
+  }
+}
+
+export { logPipelineStepError };
+
+export function formatFeishuCollectProgressDone(collectResult) {
+  const groups = collectResult?.coverage?.groups_collected ?? 0;
+  const messages = collectResult?.token_usage?.messages_read ?? 0;
+  const output = collectResult?.output_path ?? "(none)";
+  return "groups=" + groups + " messages=" + messages + " output=" + output;
+}
+export function formatSlackCollectProgressDone(slackResult) {
+  const channels = slackResult?.channels_resolved ?? 0;
+  const messages = slackResult?.messages_read ?? slackResult?.messages_found ?? 0;
+  const output = slackResult?.output_path ?? ("none");
+  return "channels=" + channels + " messages=" + messages + " output=" + output;
+}
+export function formatMergeProgressDone(mergeResult) {
+  const sources = (mergeResult?.merged?.coverage?.sources_present || []).join(",");
+  const messages = mergeResult?.merged?.coverage?.total_messages ?? 0;
+  return "sources=" + sources + " messages=" + messages;
+}
+
+export function formatBuildProgressDone(buildResult) {
+  const counts = buildResult?.events_counts || {};
+  return "total=" + (counts.total ?? 0) + " feishu=" + (counts.feishu ?? 0) + " slack=" + (counts.slack ?? 0);
+}
+
 function plannedNpmCommands(runDate, rootFolderToken) {
   const commands = [
     "npm run check:auth",
@@ -158,36 +200,45 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
     checkFeishuUserAuth();
     await checkSlackAuth();
   } catch (err) {
+    logPipelineStepError("auth", err);
     reportPipelineFailure({ runDate, startedAt, step: "auth", err });
   }
   console.log("[1/5] Collect...");
   const collectArgs = { ...args, compact: true };
   let collectResult;
   try {
+    console.log("  - Collect Feishu start");
     collectResult = await runCollect(collectArgs);
+    console.log("  - Collect Feishu done: " + formatFeishuCollectProgressDone(collectResult));
   } catch (err) {
+    logPipelineStepError("collect", err);
     reportPipelineFailure({ runDate, startedAt, step: "collect", err });
   }
   let slackMessagesRead = 0;
   if (isSlackEnabled()) {
     try {
+      console.log("  - Collect Slack start");
       const slackResult = await runSlackCollect({ ...collectArgs, "run-date": runDate });
       if (!slackResult.skipped) {
         slackMessagesRead = slackResult.messages_read ?? slackResult.messages_found ?? 0;
+        console.log("  - Collect Slack done: " + formatSlackCollectProgressDone(slackResult));
       }
     } catch (err) {
+      logPipelineStepError("collect_slack", err);
       reportPipelineFailure({ runDate, startedAt, step: "collect_slack", err, partial: { collect: collectPartialFromResult(collectResult, slackMessagesRead) } });
     }
   }
 
   if (collectResult.skipped) {
+    const collectSkippedErr = Object.assign(new Error(collectResult.reason || "collect step was skipped"), {
+      code: "collect_skipped",
+    });
+    logPipelineStepError("collect", collectSkippedErr);
     reportPipelineFailure({
       runDate,
       startedAt,
       step: "collect",
-      err: Object.assign(new Error(collectResult.reason || "collect step was skipped"), {
-        code: "collect_skipped",
-      }),
+      err: collectSkippedErr,
       partial: {
         collect: {
           success: false,
@@ -198,10 +249,13 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
     });
   }
 
-  console.log("[2/5] Merge...");
+  console.log("[2/5] Merge sources...");
+  let mergeResult;
   try {
-    runMergeSources({ "run-date": runDate });
+    mergeResult = runMergeSources({ "run-date": runDate });
+    console.log("  - Merge done: " + formatMergeProgressDone(mergeResult));
   } catch (err) {
+    logPipelineStepError("merge", err);
     reportPipelineFailure({
       runDate,
       startedAt,
@@ -215,9 +269,12 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
   }
 
   console.log("[3/5] Build analysis input...");
+  let buildResult;
   try {
-    runBuildAnalysisInput({ "run-date": runDate });
+    buildResult = runBuildAnalysisInput({ "run-date": runDate });
+    console.log("  - Extracted events: " + formatBuildProgressDone(buildResult));
   } catch (err) {
+    logPipelineStepError("build_analysis_input", err);
     reportPipelineFailure({
       runDate,
       startedAt,
@@ -230,11 +287,12 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
     });
   }
 
-  console.log("[4/5] Analyze...");
+  console.log("[4/5] Analyze daily...");
   let analyzeResult;
   try {
     analyzeResult = await runAnalyzeDailyReport(args);
   } catch (err) {
+    logPipelineStepError("analyze", err);
     reportPipelineFailure({
       runDate,
       startedAt,
@@ -269,6 +327,7 @@ async function runLivePipeline({ args, runDate, rootFolderToken, startedAt }) {
       dryRun: false,
     });
   } catch (err) {
+    logPipelineStepError("publish", err);
     reportPipelineFailure({
       runDate,
       startedAt,
@@ -354,13 +413,15 @@ export async function runDailyPipeline(argv = process.argv.slice(2)) {
   }
   const runDate = resolved.runDate;
   if (resolved.skip) {
+    const scheduleErr = Object.assign(new Error(resolved.reason || "no_report_day"), {
+      code: "no_report_day",
+    });
+    logPipelineStepError("schedule", scheduleErr);
     reportPipelineFailure({
       runDate,
       startedAt,
       step: "schedule",
-      err: Object.assign(new Error(resolved.reason || "no_report_day"), {
-        code: "no_report_day",
-      }),
+      err: scheduleErr,
     });
   }
   const dryRun = getBool(args, "dry-run", false);
@@ -380,6 +441,7 @@ async function main() {
   try {
     await runDailyPipeline();
   } catch (err) {
+    logPipelineStepError("main", err);
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   }

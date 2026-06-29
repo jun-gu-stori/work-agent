@@ -1,4 +1,4 @@
-import { runSlackCollect, resolveChannelMap, describeSlackCollectMode } from "./collectors/slack-collector.mjs";
+import { runSlackCollect, resolveChannelMap, describeSlackCollectMode, formatChannelCollectLabel, printSlackCollectSummary } from "./collectors/slack-collector.mjs";
 import { createSlackClient } from "./lib/slack-client.mjs";
 
 function assert(c, m) {
@@ -465,6 +465,50 @@ assert(!manualOnlyListTypes.includes("mpim"), "manual only no mpim alone");
   );
   assert(collected.length === 1, "only in-window parent kept");
   assert(collected[0].text === "parent", "parent message kept");
+}
+
+
+{
+  assert(formatChannelCollectLabel({ name: "public-product" }) === "#public-product", "name with hash");
+  assert(formatChannelCollectLabel({ channel_name: "#dogfooding-stori" }) === "#dogfooding-stori", "channel_name kept");
+  const summaryLogs = [];
+  const origLog = console.log;
+  console.log = (...args) => { summaryLogs.push(args.join(" ")); };
+  printSlackCollectSummary({activeCount: 19, messagesFound: 197, outputPath: "output/2026-06-29/raw/slack.jsonl" });
+  console.log = origLog;
+  assert(summaryLogs[0] === "Active conversations: 19", "summary active");
+  assert(summaryLogs[1] === "Messages found: 197", "summary messages");
+  assert(summaryLogs[2] === "Output: output/2026-06-29/raw/slack.jsonl", "summary output");
+}
+
+
+{
+  const { collectMessagesFromChannels } = await import("./collectors/slack-collector.mjs");
+  const { resolveDailyWindow, windowToUnixSeconds } = await import("./lib/daily-window.mjs");
+  const winResolved = resolveDailyWindow({ "run-date": "2026-06-24" });
+  const collectWindow = winResolved.window;
+  const range = windowToUnixSeconds(collectWindow);
+  const parentSec = range.start + 3600;
+  const parentTs = parentSec + ".000001";
+  const windowFetch = makeFetchFn({
+    historyByChannel: {
+      Cthread: [{ type: "message", user: "U1", text: "parent", ts: parentTs, reply_count: 0 }],
+    },
+  });
+  const windowClient = createSlackClient({ token: "xoxp-test", fetchFn: windowFetch });
+  const logs = [];
+  const origLog = console.log;
+  console.log = (...args) => { logs.push(args.join(" ")); };
+  const collected = await collectMessagesFromChannels(
+    windowClient,
+    [{ channel_id: "Cthread", name: "public-product" }],
+    range,
+    collectWindow,
+  );
+  console.log = origLog;
+  assert(collected.length === 1, "progress logging does not change collect output");
+  assert(collected[0].text === "parent", "progress logging parent kept");
+  assert(logs.some((l) => l.includes("Collecting Slack channel")), "progress log printed");
 }
 
 console.log("test:slack-collector ok");

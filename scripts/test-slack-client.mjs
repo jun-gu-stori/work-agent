@@ -1,4 +1,10 @@
-import { createSlackClient, createSlackApiError } from "./lib/slack-client.mjs";
+import {
+  createSlackClient,
+  createSlackApiError,
+  sanitizeSlackParamsForLog,
+  logSlackApiFailure,
+  isRetryableNetworkError,
+} from "./lib/slack-client.mjs";
 
 function assert(c, m) {
   if (!c) throw new Error(m);
@@ -20,6 +26,10 @@ assert(apiErr.needed === "channels:history", "createSlackApiError needed");
 assert(apiErr.provided === "channels:read", "createSlackApiError provided");
 assert(apiErr.response && apiErr.response.token === undefined, "createSlackApiError response strips token");
 assert(!apiErr.message.includes(secretToken), "createSlackApiError message has no token");
+
+const epipeViaCause = new Error("fetch failed", { cause: { code: "EPIPE" } });
+assert(isRetryableNetworkError(epipeViaCause), "isRetryableNetworkError detects EPIPE via cause.code");
+assert(!isRetryableNetworkError(new Error("x", { cause: { code: "ENOTFOUND" } })), "ENOTFOUND not retryable");
 
 const listToken = "xoxb-list-conversations-secret-67890";
 const fetchFnMissingScope = async () => ({
@@ -43,10 +53,36 @@ assert(scopeThrown.message.includes("Slack API conversations.list failed: missin
 assert(scopeThrown.message.includes("needed=groups:read"), "listConversations needed in message");
 assert(scopeThrown.message.includes("provided=channels:read"), "listConversations provided in message");
 assert(!scopeThrown.message.includes(listToken), "listConversations error message has no token");
-const fetchFnAuth = async () => ({ ok: true, json: async () => ({ ok: true, team: "T", user: "U" }) });
+let authFetchInits = [];
+const fetchFnAuth = async (url, init) => { authFetchInits.push(init); return { ok: true, json: async () => ({ ok: true, team: "T", user: "U" }) }; };
 const clientAuth = createSlackClient({ token: "x", fetchFn: fetchFnAuth });
 const auth = await clientAuth.authTest();
-assert(auth.team === "T", "auth");
+assert(auth.team == "T", "auth");
+assert(authFetchInits[0].headers.Connection == "close", "auth.test fetch Connection close");
+
+let epipeCalls=0;
+const networkSleeps=[];
+const fetchFnEpipe=async()=>{
+  epipeCalls++;
+  if(epipeCalls<2) throw new Error("write EPIPE",{cause:{code:"EPIPE"}});
+  return { ok:true, json:async()=>({ ok:true, team:"T-epipe", user:"U" }) };
+};
+const clientEpipe=createSlackClient({ token:"x", fetchFn:fetchFnEpipe, sleepFn:async(ms)=>{ networkSleeps.push(ms); } });
+const authEpipe=await clientEpipe.authTest();
+assert(authEpipe.team==="T-epipe","EPIPE retry success authTest");
+assert(Object.is(epipeCalls,2),"EPIPE two fetch calls");
+assert(Object.is(networkSleeps.length,1)&&Object.is(networkSleeps[0],500),"EPIPE first retry delay 500ms");
+
+let enotfoundCalls=0;
+const fetchFnEnotfound=async()=>{
+  enotfoundCalls++;
+  throw new Error("getaddrinfo ENOTFOUND",{cause:{code:"ENOTFOUND"}});
+};
+const clientEnotfound=createSlackClient({ token:"x", fetchFn:fetchFnEnotfound });
+let enotfoundThrown=null;
+try{ await clientEnotfound.authTest(); }catch(err){ enotfoundThrown=err; }
+assert(enotfoundThrown,"ENOTFOUND throws");
+assert(Object.is(enotfoundCalls,1),"ENOTFOUND only one fetch");
 
 let calls = 0;
 const sleeps = [];
@@ -82,4 +118,10 @@ await clientHistory.getChannelHistory({ channelId: "C1", oldest: "1", latest: "2
 assert(historyBody && historyBody.get("inclusive") === "false", "getChannelHistory inclusive false");
 assert(historyBody.get("limit") === "200", "getChannelHistory api limit 200");
 
+const sanitized = sanitizeSlackParamsForLog({ token: secretToken, channel: "C1" });
+assert(sanitized.token === undefined, "sanitizeSlackParamsForLog strips token");
+assert(sanitized.channel === "C1", "sanitizeSlackParamsForLog keeps channel");
+logSlackApiFailure({ method: "auth.test", params: { token: secretToken }, err: new Error("boom") });
+
 console.log("test:slack-client ok");
+

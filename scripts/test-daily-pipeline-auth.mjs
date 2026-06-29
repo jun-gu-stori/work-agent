@@ -1,3 +1,4 @@
+import { logPipelineStepError } from "./run-daily-pipeline.mjs";
 import fs from "fs";
 import path from "path";
 import { buildPipelineFailureResult } from "./lib/pipeline-failure.mjs";
@@ -39,4 +40,5 @@ const written = JSON.parse(fs.readFileSync(outPath, "utf8"));
 assert(written.error_code === FEISHU_AUTH_EXPIRED_CODE, "written error_code");
 assert(written.hint === FEISHU_AUTH_EXPIRED_HINT, "written hint");
 
+logPipelineStepError("test", new Error("pipeline log smoke"));
 console.log("test-daily-pipeline-auth: ok");

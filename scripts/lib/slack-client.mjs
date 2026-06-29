@@ -26,6 +26,45 @@ function sanitizeSlackErrorResponse(data) {
   return out;
 }
 
+export function sanitizeSlackParamsForLog(params) {
+  if (params == null || typeof params !== "object") return params;
+  const out = Object.assign({}, params);
+  delete out.token;
+  return out;
+}
+
+function logErrorCause(prefix, err) {
+  const e = err instanceof Error ? err : new Error(String(err ?? "unknown error"));
+  console.error(prefix + "err.name: " + (e.name || "(none)"));
+  console.error(prefix + "err.message: " + (e.message || "(none)"));
+  console.error(prefix + "err.code: " + (e.code || "(none)"));
+  if (e.stack) console.error(prefix + "err.stack:\n" + e.stack);
+  const cause = e.cause;
+  if (cause != null) {
+    const c = cause instanceof Error ? cause : new Error(String(cause));
+    console.error(prefix + "err.cause.name: " + (c.name || "(none)"));
+    console.error(prefix + "err.cause.message: " + (c.message || "(none)"));
+    console.error(prefix + "err.cause.code: " + (c.code || "(none)"));
+    if (c.stack) console.error(prefix + "err.cause.stack:\n" + c.stack);
+  }
+}
+
+export function logSlackApiFailure(context) {
+  const ctx = context != null && typeof context === "object" ? context : {};
+  console.error("Slack API request failed");
+  console.error("  method: " + (ctx.method ?? "(none)"));
+  console.error("  channel: " + (ctx.channel ?? "(none)"));
+  console.error("  cursor: " + (ctx.cursor ?? "(none)"));
+  console.error("  oldest: " + (ctx.oldest ?? "(none)"));
+  console.error("  latest: " + (ctx.latest ?? "(none)"));
+  console.error("  retry_count: " + (ctx.retryCount ?? "(none)"));
+  console.error("  timeout_ms: " + (ctx.timeoutMs ?? "(none)"));
+  console.error("  request_url: " + (ctx.requestUrl ?? "(none)"));
+  const params = sanitizeSlackParamsForLog(ctx.params);
+  if (params != null) console.error("  params: " + JSON.stringify(params));
+  if (ctx.err != null) logErrorCause("  ", ctx.err);
+}
+
 export function createSlackApiError(method, data) {
   const error = (data && data.error) || "unknown";
   let message = "Slack API " + method + " failed: " + error;
@@ -42,6 +81,11 @@ export function createSlackApiError(method, data) {
 function createStats() { return { calls: {}, rate_limit_retries: 0, sleep_ms: 0 }; }
 
 function incrementCall(stats, method) { stats.calls[method] = (stats.calls[method] || 0) + 1; }
+
+export function isRetryableNetworkError(err) {
+  const code = err?.cause?.code || err?.code;
+  return ["EPIPE", "ECONNRESET", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"].includes(code);
+}
 
 export function createSlackClient(options = {}) {
   const token = options.token;
@@ -101,25 +145,70 @@ export function createSlackClient(options = {}) {
         }
         lastHistoryChannelId = channelId;
       }
+      const requestUrl = SLACK_API_BASE + method;
       const body = new URLSearchParams(Object.assign({ token: token }, params));
+      let retryCount = 0;
+      let networkRetryCount = 0;
+      const networkRetryDelaysMs = [500, 1500];
       while (true) {
         incrementCall(stats, method);
-        const response = await fetchFn(SLACK_API_BASE + method, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: body,
-        });
+        let response;
+        try {
+          response = await fetchFn(requestUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              Connection: "close",
+            },
+            body: body,
+          });
+        } catch (fetchErr) {
+          logSlackApiFailure({
+            method,
+            channel: params.channel,
+            cursor: params.cursor,
+            oldest: params.oldest,
+            latest: params.latest,
+            retryCount,
+            timeoutMs: null,
+            requestUrl,
+            params,
+            err: fetchErr,
+          });
+          if (isRetryableNetworkError(fetchErr) && networkRetryCount < 2) {
+            const delayMs = networkRetryDelaysMs[networkRetryCount];
+            console.error("  network_retry: retry_count=" + (networkRetryCount + 1) + " delay_ms=" + delayMs);
+            await sleep(delayMs);
+            networkRetryCount += 1;
+            continue;
+          }
+          throw fetchErr;
+        }
         let data = null;
         try { data = await response.json(); } catch (err) { data = { ok: false, error: "invalid_response" }; }
         const httpStatus = response.status != null ? response.status : (response.ok === false ? 429 : 200);
         if (isRateLimited(httpStatus, data)) {
+          retryCount += 1;
           stats.rate_limit_retries += 1;
           const retryAfterSec = readRetryAfterSeconds(response);
           await sleep((retryAfterSec + 1) * 1000);
           continue;
         }
         if (!data || data.ok === false) {
-          throw createSlackApiError(method, data);
+          const apiErr = createSlackApiError(method, data);
+          logSlackApiFailure({
+            method,
+            channel: params.channel,
+            cursor: params.cursor,
+            oldest: params.oldest,
+            latest: params.latest,
+            retryCount,
+            timeoutMs: null,
+            requestUrl,
+            params,
+            err: apiErr,
+          });
+          throw apiErr;
         }
         return data;
       }

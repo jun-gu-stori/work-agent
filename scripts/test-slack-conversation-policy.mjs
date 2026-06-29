@@ -141,4 +141,18 @@ function convMpim(name) {
   assert(applied.kept.length === 0, "cx-voc-stori-green not kept");
 }
 
+{
+  const policy = loadSlackConversationPolicy({});
+  for (const name of [
+    "temp--interest-calculation-change-request",
+    "proj--migration-storicore-indra",
+    "tmp-missing-mps",
+  ]) {
+    const conv = convChannel(name);
+    assert(shouldExcludeByPolicy(conv, policy), name + " excluded");
+    const applied = applyConversationPolicy([conv], policy);
+    assert(applied.kept.length === 0, name + " not kept");
+  }
+}
+
 console.log("test-slack-conversation-policy: ok");
