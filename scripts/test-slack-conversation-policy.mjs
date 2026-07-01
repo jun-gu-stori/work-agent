@@ -155,4 +155,12 @@ function convMpim(name) {
   }
 }
 
+{
+  const policy = loadSlackConversationPolicy({});
+  const conv = convChannel("status-firebase-prod");
+  assert(shouldExcludeByPolicy(conv, policy), "status-firebase-prod excluded");
+  const applied = applyConversationPolicy([conv], policy);
+  assert(applied.kept.length === 0, "status-firebase-prod not kept");
+}
+
 console.log("test-slack-conversation-policy: ok");

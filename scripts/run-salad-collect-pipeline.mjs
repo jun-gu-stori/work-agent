@@ -10,6 +10,7 @@ import {
   runBuildRawAnalysisInput,
   RAW_ANALYSIS_OUTPUT_FILENAME,
 } from "./lib/raw-analysis-input-builder.mjs";
+import { runBuildLlmAnalysisInput } from "./lib/llm-analysis-input-builder.mjs";
 import { logPipelineStepError } from "./run-daily-pipeline.mjs";
 
 export { RAW_ANALYSIS_OUTPUT_FILENAME };
@@ -54,11 +55,18 @@ export function formatSaladRawDone(rawResult) {
   return ["messages=", messages, " output=", output].join("");
 }
 
+export function formatSaladLlmDone(llmResult) {
+  const messages = llmResult?.messages_count ?? 0;
+  const ratio = llmResult?.compression_ratio ?? 0;
+  const output = toProjectRelative(llmResult?.llm_input_path) ?? "(none)";
+  return ["messages=", messages, " ratio=", ratio, " output=", output].join("");
+}
+
 export function formatSaladSlackDone(slackResult) {
   return { channels: (slackResult && slackResult.channels_resolved) || 0, messages: (slackResult && slackResult.messages_read) || 0, output: toProjectRelative(slackResult && slackResult.output_path) || "(none)" };
 }
 
-export function buildSaladCollectResult({ runDate, feishuResult, slackResult, mergeResult, rawResult }) {
+export function buildSaladCollectResult({ runDate, feishuResult, slackResult, mergeResult, rawResult, llmResult }) {
   return {
     ok: true,
     run_date: runDate,
@@ -67,12 +75,16 @@ export function buildSaladCollectResult({ runDate, feishuResult, slackResult, me
       slack_raw: toProjectRelative(slackResult && slackResult.output_path),
       merged_source: toProjectRelative(mergeResult && mergeResult.output_path),
       raw_analysis_input: toProjectRelative(rawResult && rawResult.output_path),
+      analysis_input_llm: toProjectRelative(llmResult && llmResult.llm_input_path),
+      message_id_map: toProjectRelative(llmResult && llmResult.message_id_map_path),
     },
     stats: {
       feishu_messages: (feishuResult && feishuResult.token_usage && feishuResult.token_usage.messages_read) || (feishuResult && feishuResult.messages && feishuResult.messages.length) || 0,
       slack_messages: (slackResult && slackResult.messages_read) || (slackResult && slackResult.messages_found) || 0,
       merged_messages: (mergeResult && mergeResult.merged && mergeResult.merged.coverage && mergeResult.merged.coverage.total_messages) || 0,
       raw_analysis_messages: (rawResult && rawResult.messages_count) || 0,
+      llm_analysis_messages: (llmResult && llmResult.messages_count) || 0,
+      llm_compression_ratio: (llmResult && llmResult.compression_ratio) || 0,
     },
   };
 }
@@ -111,10 +123,11 @@ export async function runSaladCollectPipeline({ args, argv, env, deps } = {}) {
     const runSlackCollectFn = (deps && deps.runSlackCollect) || runSlackCollect;
     const runMergeSourcesFn = (deps && deps.runMergeSources) || runMergeSources;
     const runBuildRawFn = (deps && deps.runBuildRawAnalysisInput) || runBuildRawAnalysisInput;
+    const runBuildLlmFn = (deps && deps.runBuildLlmAnalysisInput) || runBuildLlmAnalysisInput;
 
     let feishuResult;
     try {
-      console.log("[1/4] Collect Feishu...");
+      console.log("[1/5] Collect Feishu...");
       feishuResult = await runCollectFn(pipelineArgs);
       assertCollectNotSkipped(feishuResult);
       console.log("  - done: " + formatSaladFeishuDone(feishuResult));
@@ -125,7 +138,7 @@ export async function runSaladCollectPipeline({ args, argv, env, deps } = {}) {
 
     let slackResult;
     try {
-      console.log("[2/4] Collect Slack...");
+      console.log("[2/5] Collect Slack...");
       const window = resolveDailyWindow(Object.assign({}, resolvedArgs, { "run-date": runDate })).window;
       const windowLog = formatSlackWindowLog(window);
       console.log("  - window: " + windowLog.isoStart + " ~ " + windowLog.isoEnd);
@@ -142,7 +155,7 @@ export async function runSaladCollectPipeline({ args, argv, env, deps } = {}) {
 
     let mergeResult;
     try {
-      console.log("[3/4] Merge sources...");
+      console.log("[3/5] Merge sources...");
       mergeResult = runMergeSourcesFn(Object.assign({}, resolvedArgs, { "run-date": runDate }));
       console.log("  - done: " + formatSaladMergeDone(mergeResult));
     } catch (err) {
@@ -152,7 +165,7 @@ export async function runSaladCollectPipeline({ args, argv, env, deps } = {}) {
 
     let rawResult;
     try {
-      console.log("[4/4] Build raw analysis input...");
+      console.log("[4/5] Build raw analysis input...");
       rawResult = runBuildRawFn(Object.assign({}, resolvedArgs, { "run-date": runDate }));
       console.log("  - done: " + formatSaladRawDone(rawResult));
     } catch (err) {
@@ -160,8 +173,18 @@ export async function runSaladCollectPipeline({ args, argv, env, deps } = {}) {
       throw err;
     }
 
+    let llmResult;
+    try {
+      console.log("[5/5] Build LLM analysis input...");
+      llmResult = runBuildLlmFn(Object.assign({}, resolvedArgs, { "run-date": runDate }));
+      console.log("  - done: " + formatSaladLlmDone(llmResult));
+    } catch (err) {
+      logPipelineStepError("build_llm_analysis_input", err);
+      throw err;
+    }
+
     console.log("✅ Salad collect completed");
-    return buildSaladCollectResult({ runDate, feishuResult, slackResult, mergeResult, rawResult });
+    return buildSaladCollectResult({ runDate, feishuResult, slackResult, mergeResult, rawResult, llmResult });
   } finally {
     restoreEnv(priorEnv);
   }

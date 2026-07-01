@@ -36,6 +36,15 @@ function mockMergeResult(runDate) {
   };
 }
 
+function mockLlmResult(runDate) {
+  return {
+    llm_input_path: "output/" + runDate + "/analysis-input-llm.txt",
+    message_id_map_path: "output/" + runDate + "/message-id-map.json",
+    messages_count: 296,
+    compression_ratio: 0.46,
+  };
+}
+
 function mockRawResult(runDate) {
   return {
     output_path: "output/" + runDate + "/analysis-input-raw-data.json",
@@ -54,9 +63,10 @@ function mockRawResult(runDate) {
       runSlackCollect:async(args)=>{calls.push("slack");return mockSlackResult(args["run-date"]);},
       runMergeSources:(args)=>{calls.push("merge");return mockMergeResult(args["run-date"]);},
       runBuildRawAnalysisInput:(args)=>{calls.push("raw");return mockRawResult(args["run-date"]);},
+      runBuildLlmAnalysisInput:(args)=>{calls.push("llm");return mockLlmResult(args["run-date"]);},
     },
   });
-  assert(calls.join(",")==="feishu,slack,merge,raw","four steps in order");
+  assert(calls.join(",")==="feishu,slack,merge,raw,llm","five steps in order");
   assert(result.ok,"result ok");
   assert(Object.is(result.run_date,runDate),"run_date");
   assert(Object.is(result.outputs.feishu_source,"output/2026-06-29/feishu-source.json"),"feishu output path");
@@ -67,6 +77,10 @@ function mockRawResult(runDate) {
   assert(Object.is(result.stats.slack_messages,253),"slack stats");
   assert(Object.is(result.stats.merged_messages,296),"merged stats");
   assert(Object.is(result.stats.raw_analysis_messages,296),"raw stats");
+  assert(Object.is(result.outputs.analysis_input_llm,"output/2026-06-29/analysis-input-llm.txt"),"llm path");
+  assert(Object.is(result.outputs.message_id_map,"output/2026-06-29/message-id-map.json"),"map path");
+  assert(Object.is(result.stats.llm_analysis_messages,296),"llm stats");
+  assert(Object.is(result.stats.llm_compression_ratio,0.46),"llm ratio");
 }
 
 {
@@ -77,8 +91,11 @@ function mockRawResult(runDate) {
     slackResult:mockSlackResult(runDate),
     mergeResult:mockMergeResult(runDate),
     rawResult:mockRawResult(runDate),
+    llmResult:mockLlmResult(runDate),
   });
   assert(built.outputs.raw_analysis_input.endsWith("analysis-input-raw-data.json"),"built raw path");
+  assert(built.outputs.analysis_input_llm.endsWith("analysis-input-llm.txt"),"built llm path");
+  assert(built.outputs.message_id_map.endsWith("message-id-map.json"),"built map path");
   assert(Object.is(built.stats.merged_messages,296),"built merged stats");
 }
 
@@ -100,6 +117,7 @@ function mockRawResult(runDate) {
   assert(threw,"merge failure throws");
   assert(calls.join(",")==="feishu,slack,merge","stops after merge failure");
   assert(!calls.includes("raw"),"raw not called after merge failure");
+  assert(!calls.includes("llm"),"llm not called after merge failure");
 }
 
 {
